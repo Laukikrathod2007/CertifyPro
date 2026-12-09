@@ -7,11 +7,36 @@ env/
 venv/
 .venv/
 
+# Local database — use Neon PostgreSQL in production
 certificates.db
-generated/
-.env
+*.db
+.pytest_cache/
 
-# Frontend
+# Generated PDFs — ephemeral, not part of source code
+generated/
+
+# Built-in PNGs are rendered and cached from the Python catalog at runtime
+app/builtin_templates/*.png
+
+# Environment variables — NEVER commit credentials
+.env
+.env.*
+!.env.example
+
+# Test output files
+test_verify_output.pdf
+_test_*.pdf
+_test_*.py
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Frontend (if added later)
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/
@@ -19,3 +44,7 @@ frontend/.turbo/
 frontend/.cache/
 frontend/coverage/
 
+# Python build artifacts
+*.egg-info/
+dist/
+build/

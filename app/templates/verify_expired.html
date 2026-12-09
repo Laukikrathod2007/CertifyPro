@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Certificate Expired — CertifyPro</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #030712;
+      color: #f8fafc;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      min-height: 100vh; padding: 24px;
+      background-image:
+        radial-gradient(ellipse at 50% 0%, rgba(245,158,11,0.06) 0%, transparent 60%);
+    }
+
+    .header {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 32px;
+    }
+    .header-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #6366f1, #a855f7);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 14px; color: white;
+      box-shadow: 0 0 20px rgba(99,102,241,0.3);
+    }
+    .header-text {
+      font-weight: 800; font-size: 18px;
+      background: linear-gradient(to right, #fff, #94a3b8);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .card {
+      background: #0f172a;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 20px;
+      max-width: 480px; width: 100%;
+      overflow: hidden;
+      box-shadow: 0 25px 50px rgba(0,0,0,0.5);
+      animation: fadeIn 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .status-bar {
+      padding: 20px 32px;
+      display: flex; align-items: center; gap: 14px;
+      background: linear-gradient(135deg, rgba(245,158,11,0.1), rgba(245,158,11,0.03));
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .status-icon {
+      width: 48px; height: 48px; border-radius: 50%;
+      background: rgba(245,158,11,0.12);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 24px; flex-shrink: 0;
+      box-shadow: 0 0 20px rgba(245,158,11,0.15);
+    }
+    .status-title { font-size: 18px; font-weight: 800; color: #f59e0b; }
+    .status-subtitle { font-size: 13px; color: #94a3b8; margin-top: 2px; }
+
+    .body { padding: 32px; text-align: center; }
+
+    .cert-name {
+      font-size: 24px; font-weight: 800;
+      margin-bottom: 16px;
+      background: linear-gradient(135deg, #fff, #cbd5e1);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .message {
+      color: #94a3b8; font-size: 14px; line-height: 1.7;
+      margin-bottom: 20px;
+    }
+    .expiry-date {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 8px 16px; border-radius: 100px;
+      background: rgba(245,158,11,0.08);
+      border: 1px solid rgba(245,158,11,0.2);
+      font-size: 12px; font-weight: 700; color: #fbbf24;
+    }
+
+    .help-text {
+      margin-top: 24px; font-size: 12px; color: #475569; line-height: 1.6;
+    }
+
+    .footer {
+      padding: 16px 32px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      text-align: center;
+      font-size: 11px; color: #475569;
+    }
+    .footer a { color: #6366f1; text-decoration: none; font-weight: 600; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="header-icon">CP</div>
+    <span class="header-text">CertifyPro</span>
+  </div>
+
+  <div class="card">
+    <div class="status-bar">
+      <div class="status-icon">⏰</div>
+      <div>
+        <div class="status-title">Certificate Expired</div>
+        <div class="status-subtitle">This credential is no longer valid.</div>
+      </div>
+    </div>
+
+    <div class="body">
+      <div class="cert-name">{{ cert_name }}</div>
+      <p class="message">
+        This certificate was valid but has since expired.
+        The issuing organization may renew or reissue this credential.
+      </p>
+      <div class="expiry-date">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        Expired on {{ expiry_date }}
+      </div>
+      <p class="help-text">
+        If you believe this is an error, please contact the issuing organization directly.
+      </p>
+    </div>
+
+    <div class="footer">
+      Verification by <a href="/">CertifyPro</a>
+    </div>
+  </div>
+
+</body>
+</html>

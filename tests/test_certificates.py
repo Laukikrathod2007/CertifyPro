@@ -1,0 +1,100 @@
+import uuid
+from datetime import datetime, timedelta
+import pytest
+from app import models
+
+
+def test_preview_certificate(client, auth_headers):
+    resp = client.get("/preview?name=Test%20User", headers=auth_headers)
+    assert resp.status_code == 200
+    assert resp.headers["content-type"] == "application/pdf"
+    assert len(resp.content) > 1000
+
+
+def test_verify_and_claim_certificate(client, db_session, auth_headers):
+    token = str(uuid.uuid4())
+    participant = models.Participant(
+        name="Laukik Rathod",
+        display_name="Laukik Rathod",
+        email="laukik@test.com",
+        status="sent",
+        verify_token=token,
+        created_at=datetime.utcnow(),
+    )
+    db_session.add(participant)
+    db_session.commit()
+
+    # 1. Verify endpoint
+    verify_resp = client.get(f"/verify/{token}")
+    assert verify_resp.status_code == 200
+    assert "Certificate Verified" in verify_resp.text
+    assert "Laukik Rathod" in verify_resp.text
+
+    # 2. Claim endpoint
+    claim_resp = client.get(f"/claim/{token}")
+    assert claim_resp.status_code == 200
+    assert "Congratulations!" in claim_resp.text
+    assert "Laukik Rathod" in claim_resp.text
+
+    db_session.refresh(participant)
+    assert participant.claimed_at is not None
+
+    # 3. Test Revoked certificate
+    participant.is_revoked = True
+    db_session.commit()
+
+    revoked_resp = client.get(f"/verify/{token}")
+    assert revoked_resp.status_code == 200
+    assert "Certificate Revoked" in revoked_resp.text
+
+    # 4. Test Expired certificate
+    participant.is_revoked = False
+    participant.expires_at = datetime.utcnow() - timedelta(days=1)
+    db_session.commit()
+
+    expired_resp = client.get(f"/verify/{token}")
+    assert expired_resp.status_code == 200
+    assert "Certificate Expired" in expired_resp.text
+
+    # 5. Non-existent token returns 404
+    missing_resp = client.get(f"/verify/{uuid.uuid4()}")
+    assert missing_resp.status_code == 404
+    assert "Certificate Not Found" in missing_resp.text
+
+
+def test_headless_json_verification_api(client, db_session):
+    token = str(uuid.uuid4())
+    participant = models.Participant(
+        name="API Verified User",
+        display_name="API Verified User",
+        email="apiverified@test.com",
+        status="sent",
+        verify_token=token,
+        event_name="AI Systems 2026",
+        created_at=datetime.utcnow(),
+    )
+    db_session.add(participant)
+    db_session.commit()
+
+    # 1. Test dedicated JSON verification endpoint
+    resp = client.get(f"/api/v1/verify/{token}")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["valid"] is True
+    assert data["status"] == "verified"
+    assert data["recipient"]["name"] == "API Verified User"
+    assert data["credential"]["event_name"] == "AI Systems 2026"
+    assert "linkedin_add_profile_url" in data["links"]
+    assert "download_pdf_url" in data["links"]
+
+    # 2. Test Content Negotiation on /verify/{token}
+    header_resp = client.get(f"/verify/{token}", headers={"Accept": "application/json"})
+    assert header_resp.status_code == 200
+    assert header_resp.headers["content-type"] == "application/json"
+    header_data = header_resp.json()
+    assert header_data["valid"] is True
+    assert header_data["status"] == "verified"
+
+    # 3. Test non-existent token returns 404 JSON
+    missing_resp = client.get(f"/api/v1/verify/{uuid.uuid4()}")
+    assert missing_resp.status_code == 404

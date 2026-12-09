@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
+  <defs>
+    <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6366f1"/>
+      <stop offset="100%" stop-color="#a855f7"/>
+    </linearGradient>
+    <linearGradient id="glowGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6366f1" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#a855f7" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- Outer glow circle -->
+  <circle cx="100" cy="100" r="95" fill="url(#glowGrad)"/>
+
+  <!-- Shield body -->
+  <path d="M100 18 L164 46 L164 100 C164 136 134 164 100 178 C66 164 36 136 36 100 L36 46 Z"
+        fill="url(#shieldGrad)" opacity="0.15"/>
+
+  <!-- Shield border -->
+  <path d="M100 18 L164 46 L164 100 C164 136 134 164 100 178 C66 164 36 136 36 100 L36 46 Z"
+        stroke="url(#shieldGrad)" stroke-width="2.5" fill="none" opacity="0.8"/>
+
+  <!-- Inner shield (layered depth) -->
+  <path d="M100 32 L152 56 L152 100 C152 128 128 152 100 164 C72 152 48 128 48 100 L48 56 Z"
+        fill="url(#shieldGrad)" opacity="0.08"/>
+
+  <!-- Certificate document icon inside shield -->
+  <!-- Document body -->
+  <rect x="76" y="68" width="48" height="60" rx="5" fill="url(#shieldGrad)" opacity="0.9" filter="url(#glow)"/>
+  <rect x="76" y="68" width="48" height="60" rx="5" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1"/>
+
+  <!-- Document lines (text representation) -->
+  <rect x="84" y="82" width="32" height="3" rx="1.5" fill="white" opacity="0.9"/>
+  <rect x="84" y="90" width="24" height="3" rx="1.5" fill="white" opacity="0.6"/>
+  <rect x="84" y="98" width="28" height="3" rx="1.5" fill="white" opacity="0.6"/>
+
+  <!-- Checkmark circle at bottom of document -->
+  <circle cx="100" cy="116" r="10" fill="#0f172a" opacity="0.6"/>
+  <circle cx="100" cy="116" r="10" stroke="white" stroke-width="1.5" fill="none" opacity="0.5"/>
+  <!-- Checkmark -->
+  <path d="M94 116 L98 120 L107 111" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none" filter="url(#glow)"/>
+
+  <!-- Top fold corner on document -->
+  <path d="M112 68 L124 80 L112 80 Z" fill="#0f172a" opacity="0.3"/>
+  <path d="M112 68 L124 80" stroke="rgba(255,255,255,0.3)" stroke-width="1" fill="none"/>
+</svg>

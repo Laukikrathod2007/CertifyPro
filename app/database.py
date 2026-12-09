@@ -1,69 +1,58 @@
 from pathlib import Path
-
-from sqlalchemy import create_engine, text
-from sqlalchemy.orm import declarative_base, sessionmaker
-
-
 import os
 
-# Use a dynamic path that works on both Windows and Linux (Cloud)
+from sqlalchemy import create_engine, event
+from sqlalchemy.orm import declarative_base, sessionmaker
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DB_PATH = PROJECT_ROOT / "certificates.db"
-
-# Favor an external DATABASE_URL (for Postgres on Neon/Render)
-# Fallback to local SQLite if none provided
+DATA_DIR = Path(os.getenv("CERTIFYPRO_DATA_DIR", str(PROJECT_ROOT))).expanduser().resolve()
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+DB_PATH = DATA_DIR / "certificates.db"
 DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{DB_PATH}")
-
-# Fix SQLAlchemy 1.4+ Postgres prefix issue if it exists
 if DATABASE_URL.startswith("postgres://"):
     DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
 
-# Connect args only needed for SQLite
-connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+if os.getenv("ENVIRONMENT", "").lower() == "production" or os.getenv("RENDER"):
+    configured_database_url = os.getenv("DATABASE_URL", "")
+    if not configured_database_url or not configured_database_url.startswith(("postgresql://", "postgresql+psycopg2://")):
+        raise RuntimeError("Production requires a configured PostgreSQL DATABASE_URL.")
 
-engine = create_engine(
-    DATABASE_URL, connect_args=connect_args
-)
+connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+engine = create_engine(DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
+if DATABASE_URL.startswith("sqlite"):
+    @event.listens_for(engine, "connect")
+    def _configure_sqlite_connection(dbapi_connection, _connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute("PRAGMA busy_timeout=5000")
+        cursor.close()
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-
 Base = declarative_base()
 
 
 def init_db() -> None:
-    """
-    Create tables and apply lightweight SQLite migrations for existing databases.
-    This keeps the project 'run immediately' without requiring Alembic.
-    """
-    # Create new tables (does not alter existing tables)
-    Base.metadata.create_all(bind=engine)
+    """Run migrations locally; in production, require pre-deploy migrations."""
+    from alembic import command
+    from alembic.config import Config
+    from alembic.runtime.migration import MigrationContext
+    from alembic.script import ScriptDirectory
 
-    # Lightweight migrations for participants table columns
-    with engine.connect() as conn:
-        # Only run these migration checks on SQLite
-        if not DATABASE_URL.startswith("sqlite"):
-            return
+    config = Config(str(PROJECT_ROOT / "alembic.ini"))
+    config.set_main_option("script_location", str(PROJECT_ROOT / "migrations"))
+    head = ScriptDirectory.from_config(config).get_current_head()
+    production = os.getenv("ENVIRONMENT", "").lower() == "production" or bool(os.getenv("RENDER"))
+    if production:
+        with engine.connect() as connection:
+            current = MigrationContext.configure(connection).get_current_revision()
+        if current != head:
+            raise RuntimeError(
+                "Database schema is not at the application migration head. "
+                "Run `alembic upgrade head` in the deployment pre-deploy step."
+            )
+        return
 
-        table_check = conn.execute(
-            text("SELECT name FROM sqlite_master WHERE type='table' AND name='participants'")
-        ).fetchone()
-        if not table_check:
-            return
-
-        cols = conn.execute(text("PRAGMA table_info(participants)")).fetchall()
-        existing_cols = {row[1] for row in cols}  # row[1] is column name
-
-        if "display_name" not in existing_cols:
-            conn.execute(text("ALTER TABLE participants ADD COLUMN display_name VARCHAR(255)"))
-        if "last_sent_at" not in existing_cols:
-            conn.execute(text("ALTER TABLE participants ADD COLUMN last_sent_at DATETIME"))
-        if "attempts" not in existing_cols:
-            # SQLite requires DEFAULT if we want NOT NULL on add
-            conn.execute(text("ALTER TABLE participants ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0"))
-        if "certificate_file" not in existing_cols:
-            conn.execute(text("ALTER TABLE participants ADD COLUMN certificate_file VARCHAR(500)"))
-
-        conn.commit()
+    command.upgrade(config, "head")
 
 
 def get_db():
@@ -72,4 +61,3 @@ def get_db():
         yield db
     finally:
         db.close()
-

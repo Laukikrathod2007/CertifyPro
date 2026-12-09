@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Certificate Verified — {{ cert_name }} | CertifyPro</title>
+  <meta name="description" content="Verified digital certificate for {{ cert_name }}, issued by {{ issuer_name }}.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #030712;
+      --surface: #0f172a;
+      --surface-2: #1e293b;
+      --glass-border: rgba(255,255,255,0.08);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #6366f1;
+      --green: #10b981;
+      --green-glow: rgba(16,185,129,0.15);
+      --amber: #f59e0b;
+      --red: #f43f5e;
+      --radius: 20px;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px;
+      background-image:
+        radial-gradient(ellipse at 20% 0%, rgba(99,102,241,0.08) 0%, transparent 60%),
+        radial-gradient(ellipse at 80% 100%, rgba(16,185,129,0.06) 0%, transparent 60%);
+    }
+
+    /* Header */
+    .verify-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 32px;
+      margin-top: 16px;
+    }
+    .verify-header-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #6366f1, #a855f7);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 14px; color: white;
+      box-shadow: 0 0 20px rgba(99,102,241,0.3);
+    }
+    .verify-header-text {
+      font-weight: 800; font-size: 18px;
+      background: linear-gradient(to right, #fff, #94a3b8);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* Main card */
+    .verify-card {
+      background: var(--surface);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      max-width: 520px;
+      width: 100%;
+      overflow: hidden;
+      box-shadow:
+        0 25px 50px rgba(0,0,0,0.5),
+        0 0 0 1px rgba(255,255,255,0.03) inset;
+      animation: cardIn 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(20px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* Status banner */
+    .status-banner {
+      padding: 20px 32px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      border-bottom: 1px solid var(--glass-border);
+    }
+    .status-banner.valid {
+      background: linear-gradient(135deg, rgba(16,185,129,0.12), rgba(16,185,129,0.04));
+    }
+    .status-icon {
+      width: 48px; height: 48px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 24px;
+      flex-shrink: 0;
+    }
+    .status-icon.valid {
+      background: var(--green-glow);
+      box-shadow: 0 0 24px rgba(16,185,129,0.2);
+    }
+    .status-title {
+      font-size: 18px; font-weight: 800;
+      color: {{ status_color }};
+    }
+    .status-subtitle {
+      font-size: 13px; color: var(--muted); margin-top: 2px;
+    }
+
+    /* Card body */
+    .card-body { padding: 28px 32px; }
+
+    .cert-name {
+      font-size: 26px; font-weight: 900;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      margin-bottom: 20px;
+      background: linear-gradient(135deg, #fff, #cbd5e1);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* Detail rows */
+    .detail-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .detail-item {
+      padding: 14px;
+      background: rgba(0,0,0,0.2);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+    }
+    .detail-label {
+      font-size: 10px; font-weight: 800;
+      text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .detail-value {
+      font-size: 14px; font-weight: 600; color: var(--text);
+      word-break: break-word;
+    }
+    .detail-item.full { grid-column: 1 / -1; }
+
+    /* Credential ID bar */
+    .credential-bar {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px 16px;
+      background: rgba(99,102,241,0.06);
+      border: 1px solid rgba(99,102,241,0.15);
+      border-radius: 10px;
+      margin-bottom: 24px;
+    }
+    .credential-label {
+      font-size: 10px; font-weight: 800;
+      text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    .credential-id {
+      font-family: 'Courier New', monospace;
+      font-size: 12px; color: var(--muted);
+      overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* Actions */
+    .actions {
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .action-row {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      gap: 8px; padding: 14px 20px; border-radius: 12px;
+      font-weight: 700; font-size: 13px; border: none;
+      cursor: pointer; transition: all 0.2s cubic-bezier(0.4,0,0.2,1);
+      text-decoration: none; text-align: center;
+      position: relative; overflow: hidden;
+    }
+    .btn::after {
+      content: '';
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      background: linear-gradient(to right, transparent, rgba(255,255,255,0.08), transparent);
+      transform: translateX(-100%);
+      transition: transform 0.5s;
+    }
+    .btn:hover::after { transform: translateX(100%); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #6366f1, #4f46e5);
+      color: white;
+      box-shadow: 0 4px 15px rgba(79,70,229,0.35);
+    }
+    .btn-primary:hover {
+      box-shadow: 0 8px 25px rgba(79,70,229,0.5);
+      transform: translateY(-1px);
+    }
+    .btn-linkedin {
+      background: linear-gradient(135deg, #0077B5, #005b8e);
+      color: white;
+      box-shadow: 0 4px 15px rgba(0,119,181,0.3);
+    }
+    .btn-linkedin:hover {
+      box-shadow: 0 8px 25px rgba(0,119,181,0.45);
+      transform: translateY(-1px);
+    }
+    .btn-ghost {
+      background: rgba(255,255,255,0.04);
+      color: var(--text);
+      border: 1px solid var(--glass-border);
+    }
+    .btn-ghost:hover {
+      background: rgba(255,255,255,0.08);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Footer */
+    .verify-footer {
+      padding: 16px 32px;
+      border-top: 1px solid var(--glass-border);
+      text-align: center;
+      font-size: 11px; color: #475569;
+    }
+    .verify-footer a {
+      color: var(--accent); text-decoration: none; font-weight: 600;
+    }
+
+    /* Responsive */
+    @media (max-width: 480px) {
+      body { padding: 16px; }
+      .card-body { padding: 20px; }
+      .cert-name { font-size: 22px; }
+      .detail-grid { grid-template-columns: 1fr; }
+      .action-row { grid-template-columns: 1fr; }
+      .status-banner { padding: 16px 20px; }
+    }
+
+    /* Copy toast */
+    .copy-toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: var(--surface-2); border: 1px solid var(--glass-border);
+      padding: 10px 20px; border-radius: 10px;
+      font-size: 13px; font-weight: 600; color: var(--green);
+      opacity: 0; transition: all 0.3s; pointer-events: none;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+    .copy-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+  <div class="verify-header">
+    <div class="verify-header-icon">CP</div>
+    <span class="verify-header-text">CertifyPro</span>
+  </div>
+
+  <div class="verify-card">
+    <!-- Status Banner -->
+    <div class="status-banner valid">
+      <div class="status-icon valid">✓</div>
+      <div>
+        <div class="status-title">{{ status_label }} Certificate</div>
+        <div class="status-subtitle">This credential has been verified on the blockchain of trust.</div>
+      </div>
+    </div>
+
+    <!-- Card Body -->
+    <div class="card-body">
+      <div class="cert-name">{{ cert_name }}</div>
+
+      <div class="detail-grid">
+        <div class="detail-item">
+          <div class="detail-label">Issued By</div>
+          <div class="detail-value">{{ issuer_name }}</div>
+        </div>
+        <div class="detail-item">
+          <div class="detail-label">Issued On</div>
+          <div class="detail-value">{{ issued_date }}</div>
+        </div>
+        {% if event_name %}
+        <div class="detail-item full">
+          <div class="detail-label">Event / Program</div>
+          <div class="detail-value">{{ event_name }}</div>
+        </div>
+        {% endif %}
+        {% if expiry_date %}
+        <div class="detail-item">
+          <div class="detail-label">Expires On</div>
+          <div class="detail-value">{{ expiry_date }}</div>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Credential ID -->
+      <div class="credential-bar">
+        <span class="credential-label">Credential ID</span>
+        <span class="credential-id">{{ token_short }}…{{ token[-4:] }}</span>
+      </div>
+
+      <!-- Actions -->
+      <div class="actions">
+        {% if download_url %}
+        <a href="{{ download_url }}" class="btn btn-primary" download>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Download Certificate PDF
+        </a>
+        {% endif %}
+        <div class="action-row">
+          <a href="{{ linkedin_share }}" target="_blank" rel="noopener" class="btn btn-linkedin">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+            Share
+          </a>
+          <button class="btn btn-ghost" onclick="copyUrl()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            Copy Link
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="verify-footer">
+      Verified by <a href="/">CertifyPro</a> — Digital Credential Platform
+    </div>
+  </div>
+
+  <div class="copy-toast" id="copyToast">✓ Verification link copied!</div>
+
+  <script>
+    function copyUrl() {
+      navigator.clipboard.writeText("{{ verify_url }}").then(() => {
+        const toast = document.getElementById('copyToast');
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 2000);
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1680,6 +1680,29 @@ def api_readiness() -> Dict[str, Any]:
     return {"status": "ready", "checks": checks}
 
 
+@app.get("/email-quota")
+def get_email_quota_status(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """
+    Get current email quota status for all configured providers.
+    
+    Returns:
+        {
+            "brevo": {"used": 42, "limit": 300, "remaining": 258},
+            "resend": {"used": 10, "limit": 100, "remaining": 90},
+            "total": {"used": 52, "limit": 400, "remaining": 348}
+        }
+    """
+    from app.email_providers.dual_provider_service import DualProviderEmailService
+    
+    service = DualProviderEmailService(db)
+    status = service.get_quota_status()
+    
+    return status
+
+
 @app.get("/claim/{token}", response_class=HTMLResponse)
 def claim_certificate(request: Request, token: str, db: Session = Depends(get_db)):
     """
@@ -2191,6 +2214,7 @@ def retry_failed(payload: SendEmailsRequest = None, db: Session = Depends(get_db
                 message_body=payload.message_body if payload else None,
                 claim_url=f"{os.getenv('VERIFY_BASE_URL', 'http://localhost:8002')}/claim/{participant.verify_token}" if participant.verify_token else None,
                 tracking_pixel_url=f"{os.getenv('VERIFY_BASE_URL', 'http://localhost:8002')}/track/open/{participant.verify_token}" if participant.verify_token else None,
+                db=db,
             )
 
             participant.status = "sent"
@@ -2395,6 +2419,7 @@ def _run_email_job(job_id: str, subject: Optional[str], message_body: Optional[s
                         message_body=message_body,
                         claim_url=f"{os.getenv('VERIFY_BASE_URL', 'http://localhost:8002')}/claim/{participant.verify_token}" if participant.verify_token else None,
                         tracking_pixel_url=f"{os.getenv('VERIFY_BASE_URL', 'http://localhost:8002')}/track/open/{participant.verify_token}" if participant.verify_token else None,
+                        db=db,
                     )
                     participant.status = "sent"
                     participant.delivery_mode = "email"
@@ -2415,6 +2440,7 @@ def _run_email_job(job_id: str, subject: Optional[str], message_body: Optional[s
                                 message_body=backup_body,
                                 claim_url=f"{os.getenv('VERIFY_BASE_URL', 'http://localhost:8002')}/claim/{participant.verify_token}" if participant.verify_token else None,
                                 tracking_pixel_url=f"{os.getenv('VERIFY_BASE_URL', 'http://localhost:8002')}/track/open/{participant.verify_token}" if participant.verify_token else None,
+                                db=db,
                             )
                             participant.status = "dispatched_to_backup"
                             participant.delivery_mode = "backup"

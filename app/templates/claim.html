@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ cert_name }} — {{ event_label }} | CertifyPro</title>
+  <meta name="description" content="Digital credential for {{ cert_name }}: {{ event_label }}. Claim, download, and share your verified certificate.">
+  <meta property="og:title" content="{{ cert_name }} — {{ event_label }}">
+  <meta property="og:description" content="View and claim your verified digital credential issued via CertifyPro.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="{{ claim_url }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #030712;
+      --surface: #0f172a;
+      --surface-2: #1e293b;
+      --glass-border: rgba(255,255,255,0.08);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #6366f1;
+      --accent-glow: rgba(99,102,241,0.2);
+      --green: #10b981;
+      --green-glow: rgba(16,185,129,0.15);
+      --amber: #f59e0b;
+      --red: #f43f5e;
+      --radius: 20px;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px;
+      background-image:
+        radial-gradient(ellipse at 30% 0%, rgba(99,102,241,0.1) 0%, transparent 50%),
+        radial-gradient(ellipse at 70% 100%, rgba(168,85,247,0.06) 0%, transparent 50%);
+    }
+
+    /* Header */
+    .claim-header {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 28px; margin-top: 12px;
+    }
+    .claim-header-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #6366f1, #a855f7);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 14px; color: white;
+      box-shadow: 0 0 20px rgba(99,102,241,0.3);
+    }
+    .claim-header-text {
+      font-weight: 800; font-size: 18px;
+      background: linear-gradient(to right, #fff, #94a3b8);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* Confetti / celebration banner */
+    .celebration-banner {
+      text-align: center;
+      margin-bottom: 24px;
+      animation: fadeDown 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .celebration-emoji { font-size: 48px; margin-bottom: 8px; }
+    .celebration-text {
+      font-size: 14px; color: var(--muted); font-weight: 500;
+    }
+
+    @keyframes fadeDown {
+      from { opacity: 0; transform: translateY(-12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Main card */
+    .claim-card {
+      background: var(--surface);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      max-width: 540px;
+      width: 100%;
+      overflow: hidden;
+      box-shadow:
+        0 25px 50px rgba(0,0,0,0.5),
+        0 0 0 1px rgba(255,255,255,0.03) inset;
+      animation: cardSlide 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
+    }
+    @keyframes cardSlide {
+      from { opacity: 0; transform: translateY(24px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* Top gradient accent bar */
+    .accent-bar {
+      height: 4px;
+      background: linear-gradient(to right, #6366f1, #a855f7, #ec4899);
+    }
+
+    /* Card body */
+    .card-body { padding: 32px; }
+
+    /* Event badge */
+    .event-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 14px; border-radius: 100px;
+      background: var(--accent-glow);
+      border: 1px solid rgba(99,102,241,0.25);
+      font-size: 11px; font-weight: 700; color: #a5b4fc;
+      text-transform: uppercase; letter-spacing: 0.05em;
+      margin-bottom: 16px;
+    }
+
+    .cert-name {
+      font-family: 'Syne', 'Inter', sans-serif;
+      font-size: 30px; font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      margin-bottom: 24px;
+      background: linear-gradient(135deg, #fff 0%, #cbd5e1 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* Revoked warning */
+    .revoked-banner {
+      display: flex; align-items: center; gap: 12px;
+      padding: 14px 18px; border-radius: 12px;
+      background: rgba(244,63,94,0.08);
+      border: 1px solid rgba(244,63,94,0.2);
+      margin-bottom: 20px;
+    }
+    .revoked-banner-icon { font-size: 20px; }
+    .revoked-banner-text { font-size: 13px; color: var(--red); font-weight: 600; }
+
+    /* Detail items */
+    .details-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .detail-item {
+      padding: 14px;
+      background: rgba(0,0,0,0.25);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+    }
+    .detail-item.full { grid-column: 1 / -1; }
+    .detail-label {
+      font-size: 10px; font-weight: 800;
+      text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--muted); margin-bottom: 5px;
+    }
+    .detail-value {
+      font-size: 14px; font-weight: 600; color: var(--text);
+      word-break: break-word;
+    }
+
+    /* Credential bar */
+    .credential-bar {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px 16px; border-radius: 10px;
+      background: rgba(99,102,241,0.06);
+      border: 1px solid rgba(99,102,241,0.15);
+      margin-bottom: 24px;
+    }
+    .credential-label {
+      font-size: 10px; font-weight: 800;
+      text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--accent); white-space: nowrap;
+    }
+    .credential-id {
+      font-family: 'Courier New', monospace;
+      font-size: 12px; color: var(--muted);
+      overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* Status chip */
+    .status-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 12px; border-radius: 100px;
+      font-size: 11px; font-weight: 700;
+    }
+    .status-chip.valid {
+      background: var(--green-glow); color: var(--green);
+      border: 1px solid rgba(16,185,129,0.3);
+    }
+    .status-chip.revoked {
+      background: rgba(244,63,94,0.1); color: var(--red);
+      border: 1px solid rgba(244,63,94,0.25);
+    }
+    .status-chip-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: currentColor;
+    }
+
+    /* Divider */
+    .divider {
+      height: 1px; background: var(--glass-border);
+      margin: 24px 0;
+    }
+
+    /* Action buttons */
+    .actions { display: flex; flex-direction: column; gap: 10px; }
+    .action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      gap: 8px; padding: 14px 20px; border-radius: 12px;
+      font-weight: 700; font-size: 13px; border: none;
+      cursor: pointer; transition: all 0.2s cubic-bezier(0.4,0,0.2,1);
+      text-decoration: none; text-align: center;
+      position: relative; overflow: hidden;
+    }
+    .btn::after {
+      content: '';
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      background: linear-gradient(to right, transparent, rgba(255,255,255,0.08), transparent);
+      transform: translateX(-100%);
+      transition: transform 0.5s;
+    }
+    .btn:hover::after { transform: translateX(100%); }
+
+    .btn-download {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: white;
+      box-shadow: 0 4px 15px rgba(16,185,129,0.35);
+    }
+    .btn-download:hover {
+      box-shadow: 0 8px 25px rgba(16,185,129,0.5);
+      transform: translateY(-1px);
+    }
+    .btn-linkedin {
+      background: linear-gradient(135deg, #0077B5, #005b8e);
+      color: white;
+      box-shadow: 0 4px 15px rgba(0,119,181,0.3);
+    }
+    .btn-linkedin:hover {
+      box-shadow: 0 8px 25px rgba(0,119,181,0.45);
+      transform: translateY(-1px);
+    }
+    .btn-linkedin-add {
+      background: linear-gradient(135deg, #6366f1, #4f46e5);
+      color: white;
+      box-shadow: 0 4px 15px rgba(79,70,229,0.35);
+    }
+    .btn-linkedin-add:hover {
+      box-shadow: 0 8px 25px rgba(79,70,229,0.5);
+      transform: translateY(-1px);
+    }
+    .btn-ghost {
+      background: rgba(255,255,255,0.04);
+      color: var(--text); border: 1px solid var(--glass-border);
+    }
+    .btn-ghost:hover {
+      background: rgba(255,255,255,0.08);
+      border-color: var(--accent); color: var(--accent);
+    }
+
+    /* Footer */
+    .claim-footer {
+      padding: 16px 32px;
+      border-top: 1px solid var(--glass-border);
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 8px;
+    }
+    .claim-footer-brand {
+      font-size: 11px; color: #475569;
+    }
+    .claim-footer-brand a {
+      color: var(--accent); text-decoration: none; font-weight: 600;
+    }
+    .claim-footer-verify a {
+      font-size: 11px; color: var(--green); text-decoration: none; font-weight: 600;
+    }
+
+    /* Responsive */
+    @media (max-width: 480px) {
+      body { padding: 16px; }
+      .card-body { padding: 24px; }
+      .cert-name { font-size: 24px; }
+      .details-grid { grid-template-columns: 1fr; }
+      .action-row { grid-template-columns: 1fr; }
+      .claim-footer { flex-direction: column; text-align: center; }
+    }
+
+    /* Copy toast */
+    .copy-toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: var(--surface-2); border: 1px solid var(--glass-border);
+      padding: 10px 20px; border-radius: 10px;
+      font-size: 13px; font-weight: 600; color: var(--green);
+      opacity: 0; transition: all 0.3s; pointer-events: none;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+    .copy-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+  <div class="claim-header">
+    <div class="claim-header-icon">CP</div>
+    <span class="claim-header-text">CertifyPro</span>
+  </div>
+
+  {% if not is_revoked %}
+  <div class="celebration-banner">
+    <div class="celebration-emoji">🎓</div>
+    <div class="celebration-text">Congratulations! Your certificate is ready.</div>
+  </div>
+  {% endif %}
+
+  <div class="claim-card">
+    <div class="accent-bar"></div>
+
+    <div class="card-body">
+
+      <!-- Event Badge -->
+      <div class="event-badge">🏆 {{ event_label }}</div>
+
+      <!-- Recipient Name -->
+      <div class="cert-name">{{ cert_name }}</div>
+
+      {% if is_revoked %}
+      <div class="revoked-banner">
+        <span class="revoked-banner-icon">⚠️</span>
+        <span class="revoked-banner-text">This certificate has been revoked by the issuer.</span>
+      </div>
+      {% endif %}
+
+      <!-- Status + Details -->
+      <div class="details-grid">
+        <div class="detail-item">
+          <div class="detail-label">Status</div>
+          <div class="detail-value">
+            {% if is_revoked %}
+            <span class="status-chip revoked"><span class="status-chip-dot"></span> Revoked</span>
+            {% else %}
+            <span class="status-chip valid"><span class="status-chip-dot"></span> Valid</span>
+            {% endif %}
+          </div>
+        </div>
+        <div class="detail-item">
+          <div class="detail-label">Issued On</div>
+          <div class="detail-value">{{ issued_date }}</div>
+        </div>
+        {% if event_name %}
+        <div class="detail-item full">
+          <div class="detail-label">Event / Program</div>
+          <div class="detail-value">{{ event_name }}</div>
+        </div>
+        {% endif %}
+        {% if expiry_date %}
+        <div class="detail-item">
+          <div class="detail-label">Expires On</div>
+          <div class="detail-value">{{ expiry_date }}</div>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Credential ID -->
+      <div class="credential-bar">
+        <span class="credential-label">Credential ID</span>
+        <span class="credential-id">{{ token_short }}</span>
+      </div>
+
+      {% if not is_revoked %}
+      <div class="divider"></div>
+
+      <!-- Action Buttons -->
+      <div class="actions">
+        {% if download_url %}
+        <a href="{{ download_url }}" class="btn btn-download" download>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Download Certificate PDF
+        </a>
+        {% endif %}
+
+        <a href="{{ linkedin_add_url }}" target="_blank" rel="noopener" class="btn btn-linkedin-add">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+          Add to LinkedIn Profile
+        </a>
+
+        <div class="action-row">
+          <a href="{{ linkedin_share_url }}" target="_blank" rel="noopener" class="btn btn-linkedin">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+            Share
+          </a>
+          <button class="btn btn-ghost" onclick="copyUrl()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            Copy Link
+          </button>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Footer -->
+    <div class="claim-footer">
+      <span class="claim-footer-brand">Issued via <a href="/">CertifyPro</a></span>
+      <span class="claim-footer-verify"><a href="{{ verify_url }}">🔒 Verify this credential</a></span>
+    </div>
+  </div>
+
+  <div class="copy-toast" id="copyToast">✓ Certificate link copied!</div>
+
+  <script>
+    function copyUrl() {
+      navigator.clipboard.writeText("{{ claim_url }}").then(() => {
+        const toast = document.getElementById('copyToast');
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 2000);
+      });
+    }
+  </script>
+</body>
+</html>

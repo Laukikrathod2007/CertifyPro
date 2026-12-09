@@ -1,9 +1,44 @@
 {
     "version": 2,
-    "name_x": 0.47428571428571425,
-    "name_y": 0.40088282076476295,
-    "font_size": 0.029411764705882353,
-    "font_family": "Times-Bold",
-    "color": "#2c2a2a",
-    "max_width": 0.7
+    "name_x": 0.55,
+    "name_y": 0.45,
+    "font_size": 0.05,
+    "font_family": "Helvetica-Bold",
+    "color": "#123456",
+    "max_width": 0.8,
+    "extra_fields": [
+        {
+            "id": "certificate_title",
+            "label": "Certificate Title / Event",
+            "visible": true,
+            "x": 0.5,
+            "y": 0.38,
+            "font_size": 0.024,
+            "font_family": "Helvetica-Bold",
+            "color": "#4338ca",
+            "max_width": 0.8
+        },
+        {
+            "id": "issue_date",
+            "label": "Issue Date",
+            "visible": true,
+            "x": 0.25,
+            "y": 0.78,
+            "font_size": 0.016,
+            "font_family": "Helvetica",
+            "color": "#64748b",
+            "max_width": 0.3
+        },
+        {
+            "id": "issuer_name",
+            "label": "Issuer / Organization",
+            "visible": true,
+            "x": 0.75,
+            "y": 0.78,
+            "font_size": 0.016,
+            "font_family": "Helvetica-Bold",
+            "color": "#1e293b",
+            "max_width": 0.3
+        }
+    ]
 }

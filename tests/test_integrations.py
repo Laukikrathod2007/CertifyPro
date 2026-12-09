@@ -1,0 +1,317 @@
+import pytest
+import uuid
+
+
+def test_integration_keys_and_event_issuing(client, auth_headers):
+    # 1. Create an integration key
+    create_resp = client.post("/api/v1/integration-keys", json={
+        "name": "Google Forms Zapier Key"
+    }, headers=auth_headers)
+    assert create_resp.status_code == 200
+    key_data = create_resp.json()
+    assert "api_key" in key_data
+    assert "id" in key_data
+    api_key = key_data["api_key"]
+    key_id = key_data["id"]
+
+    # 2. List integration keys
+    list_resp = client.get("/api/v1/integration-keys", headers=auth_headers)
+    assert list_resp.status_code == 200
+    keys = list_resp.json()
+    assert any(k["id"] == key_id for k in keys)
+
+    # 3. Post credential via external API
+    idempotency_key = f"evt_{uuid.uuid4().hex[:12]}"
+    cred_resp = client.post("/api/v1/credentials", json={
+        "name": "Integration User",
+        "email": "integration@test.com",
+        "display_name": "Integration User Certificate",
+        "event_name": "Hackathon 2026"
+    }, headers={
+        "X-API-Key": api_key,
+        "Idempotency-Key": idempotency_key
+    })
+    assert cred_resp.status_code in (200, 202)
+    cred_data = cred_resp.json()
+    assert "participant_id" in cred_data
+    assert "job_id" in cred_data
+    assert cred_data["duplicate"] is False
+    job_id = cred_data["job_id"]
+
+    # 4. Check job status with the same API key
+    job_resp = client.get(f"/api/v1/jobs/{job_id}", headers={"X-API-Key": api_key})
+    assert job_resp.status_code == 200
+    job_info = job_resp.json()
+    assert job_info["job_id"] == job_id
+
+    # 5. Same request with same idempotency key is detected as replay/duplicate
+    replay_resp = client.post("/api/v1/credentials", json={
+        "name": "Integration User",
+        "email": "integration@test.com",
+    }, headers={
+        "X-API-Key": api_key,
+        "Idempotency-Key": idempotency_key
+    })
+    assert replay_resp.status_code in (200, 202)
+    replay_data = replay_resp.json()
+    assert replay_data["duplicate"] is True
+
+    # 6. Revoke the key
+    del_resp = client.delete(f"/api/v1/integration-keys/{key_id}", headers=auth_headers)
+    assert del_resp.status_code == 200
+
+    # 7. Revoked key is rejected
+    revoked_cred = client.post("/api/v1/credentials", json={
+        "name": "Other User",
+        "email": "other@test.com",
+    }, headers={
+        "X-API-Key": api_key,
+        "Idempotency-Key": "new_evt_123"
+    })
+    assert revoked_cred.status_code == 401
+
+
+def test_integration_unauthorized_and_invalid_keys(client):
+    # Missing API key
+    no_key_resp = client.post("/api/v1/credentials", json={"name": "No Key", "email": "nokey@test.com"})
+    assert no_key_resp.status_code == 401
+
+    # Invalid API key
+    bad_key_resp = client.post("/api/v1/credentials", json={
+        "name": "Bad Key", "email": "badkey@test.com"
+    }, headers={"X-API-Key": "completely-invalid-key"})
+    assert bad_key_resp.status_code == 401
+
+
+def test_delete_nonexistent_integration_key(client, auth_headers):
+    del_resp = client.delete("/api/v1/integration-keys/999999", headers=auth_headers)
+    assert del_resp.status_code == 404
+
+
+def test_google_forms_script_asset(client, auth_headers):
+    resp = client.get("/integration-assets/google-forms.gs", headers=auth_headers)
+    assert resp.status_code == 200
+    assert "function" in resp.text
+
+
+def test_batch_credentials_issuing(client, auth_headers):
+    # 1. Create an API key
+    key_resp = client.post("/api/v1/integration-keys", json={"name": "Batch Automation Key"}, headers=auth_headers)
+    assert key_resp.status_code == 200
+    api_key = key_resp.json()["api_key"]
+
+    # 2. Post batch of participants
+    batch_payload = {
+        "participants": [
+            {"name": "Batch User One", "email": "batch1@test.com", "event_name": "DevCon 2026"},
+            {"name": "Batch User Two", "email": "batch2@test.com", "event_name": "DevCon 2026"},
+            {"name": "Batch User Duplicate", "email": "batch1@test.com", "event_name": "DevCon 2026"},
+        ],
+        "auto_generate": True,
+        "auto_dispatch": False,
+    }
+    batch_resp = client.post("/api/v1/credentials/batch", json=batch_payload, headers={"X-API-Key": api_key})
+    assert batch_resp.status_code in (200, 202)
+    data = batch_resp.json()
+    assert data["accepted"] is True
+    assert data["summary"]["total_submitted"] == 3
+    assert data["summary"]["ingested"] == 2
+    assert data["summary"]["duplicates_skipped"] == 1
+    assert data["summary"]["generated"] == 2
+
+
+def test_google_sheets_preview_and_sync(client, auth_headers, monkeypatch):
+    mock_csv_content = b"Name,Email,Event\nSheet User 1,sheet1@test.com,Web3 Summit\nSheet User 2,sheet2@test.com,Web3 Summit\n"
+
+    from app import main
+    monkeypatch.setattr(main, "_fetch_sheet_csv_bytes", lambda url: mock_csv_content)
+
+    test_url = "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit#gid=0"
+
+    # 1. Test Preview (dry-run)
+    preview_resp = client.post("/api/v1/integrations/google-sheets/preview", json={
+        "sheet_url": test_url
+    }, headers=auth_headers)
+    assert preview_resp.status_code == 200
+    pdata = preview_resp.json()
+    assert pdata["summary"]["total"] == 2
+    assert pdata["summary"]["ready"] == 2
+
+    # 2. Test Sync with auto_generate=True
+    sync_resp = client.post("/api/v1/integrations/google-sheets/sync", json={
+        "sheet_url": test_url,
+        "auto_generate": True,
+        "auto_dispatch": False,
+    }, headers=auth_headers)
+    assert sync_resp.status_code == 200
+    sdata = sync_resp.json()
+    assert sdata["summary"]["total_rows"] == 2
+    assert sdata["summary"]["ingested"] == 2
+    assert sdata["summary"]["generated"] == 2
+
+    # 3. Test Sync again - deduplication skips existing
+    sync_dup = client.post("/api/v1/integrations/google-sheets/sync", json={
+        "sheet_url": test_url,
+        "auto_generate": True,
+    }, headers=auth_headers)
+    assert sync_dup.status_code == 200
+    assert sync_dup.json()["summary"]["ingested"] == 0
+    assert sync_dup.json()["summary"]["duplicates_skipped"] == 2
+
+
+def test_batch_offline_issuance_and_claim(client, auth_headers, db_session):
+    from app import models
+    # 1. Create an API key
+    key_resp = client.post("/api/v1/integration-keys", json={"name": "Offline Issuing Key"}, headers=auth_headers)
+    assert key_resp.status_code == 200
+    api_key = key_resp.json()["api_key"]
+
+    # 2. Issue participants without emails (offline participants)
+    batch_payload = {
+        "participants": [
+            {
+                "name": "Offline Student A",
+                "email": None,
+                "event_name": "Physical Workshop",
+                "document_type": "certificate"
+            },
+            {
+                "name": "Offline Student B",
+                "email": "",
+                "event_name": "Physical Workshop",
+                "document_type": "badge"
+            }
+        ],
+        "auto_generate": True,
+        "auto_dispatch": False,
+    }
+    batch_resp = client.post("/api/v1/credentials/batch", json=batch_payload, headers={"X-API-Key": api_key})
+    assert batch_resp.status_code in (200, 202)
+    data = batch_resp.json()
+    assert data["accepted"] is True
+    assert data["summary"]["ingested"] == 2
+    assert data["summary"]["generated"] == 2
+
+    # 3. Query participants from database and check offline status
+    p_ids = data["participant_ids"]
+    for pid in p_ids:
+        p = db_session.query(models.Participant).filter(models.Participant.id == pid).first()
+        assert p is not None
+        assert p.delivery_mode == "offline"
+        assert p.status == "generated_offline"
+        assert p.certificate_file is not None
+
+        # 4. Verify downloading certificate works
+        down_resp = client.get(f"/certificate/{p.verify_token}/download")
+        assert down_resp.status_code == 200
+        assert down_resp.headers["content-type"] == "application/pdf"
+
+
+def test_email_failover_to_backup_email(client, auth_headers, db_session, monkeypatch):
+    from app import main, models
+
+    # 1. Setup a participant with primary and backup email
+    user = db_session.query(models.User).filter(models.User.email == "admin@test.com").first()
+    org_id = user.organization.id if user.organization else None
+
+    verify_tok = str(uuid.uuid4())
+    participant = models.Participant(
+        name="Student With Bad Email",
+        email="bounced@domain.invalid",
+        backup_email="teamlead@company.com",
+        delivery_mode="email",
+        status="pending",
+        verify_token=verify_tok,
+        org_id=org_id,
+    )
+    db_session.add(participant)
+    db_session.commit()
+    db_session.refresh(participant)
+
+    job_id = str(uuid.uuid4())
+    job = models.EmailJob(
+        id=job_id,
+        owner_id=user.id,
+        org_id=org_id,
+        status="queued",
+        total=1,
+        target_participant_ids=f"[{participant.id}]",
+    )
+    db_session.add(job)
+    db_session.commit()
+
+    pid = participant.id
+    # 2. Mock send_certificate_email and SessionLocal
+    sent_emails = []
+
+    def mock_send_email(**kwargs):
+        recipient = kwargs.get("recipient_email")
+        sent_emails.append(recipient)
+        if "bounced@" in recipient:
+            raise ConnectionError("SMTP 550 User mailbox not found / bounced")
+        # Backup succeeds!
+
+    monkeypatch.setattr(main, "send_certificate_email", mock_send_email)
+    monkeypatch.setattr(main, "SessionLocal", lambda: db_session)
+
+    # 3. Run the background job
+    main._run_email_job(job_id, subject="Test Cert", message_body="Here is your cert", org_id=org_id)
+
+    # 4. Verify failover occurred
+    updated_p = db_session.query(models.Participant).filter(models.Participant.id == pid).first()
+    assert updated_p.status == "dispatched_to_backup"
+    assert updated_p.delivery_mode == "backup"
+    assert "Dispatched to backup teamlead@company.com" in updated_p.error_message
+    assert "bounced@domain.invalid" in sent_emails
+    assert "teamlead@company.com" in sent_emails
+
+
+def test_multi_field_document_generation(client, auth_headers, db_session):
+    from app import models
+    # 1. Create an API key
+    key_resp = client.post("/api/v1/integration-keys", json={"name": "Multi Field Key"}, headers=auth_headers)
+    assert key_resp.status_code == 200
+    api_key = key_resp.json()["api_key"]
+
+    # 2. Issue a document with arbitrary attributes (e.g. Internship Letter)
+    batch_payload = {
+        "participants": [
+            {
+                "name": "Jane Doe",
+                "email": "jane.intern@company.com",
+                "document_type": "internship_letter",
+                "attributes": {
+                    "certificate_title": "Summer AI Internship",
+                    "issue_date": "2026-11-15",
+                    "issuer_name": "DeepMind Innovations",
+                    "stipend": "$2,500/month",
+                    "mentor": "Dr. Smith"
+                }
+            }
+        ],
+        "auto_generate": True,
+        "auto_dispatch": False,
+    }
+    batch_resp = client.post("/api/v1/credentials/batch", json=batch_payload, headers={"X-API-Key": api_key})
+    assert batch_resp.status_code in (200, 202)
+    data = batch_resp.json()
+    assert data["summary"]["generated"] == 1
+
+    # 3. Check DB attributes_json
+    pid = data["participant_ids"][0]
+    p = db_session.query(models.Participant).filter(models.Participant.id == pid).first()
+    assert p is not None
+    assert p.attributes_json is not None
+    assert "DeepMind Innovations" in p.attributes_json
+    assert p.certificate_file is not None
+
+    # 4. Verify public metadata endpoint returns attributes
+    verify_resp = client.get(f"/api/v1/verify/{p.verify_token}")
+    assert verify_resp.status_code == 200
+    vdata = verify_resp.json()
+    assert vdata["valid"] is True
+    assert vdata["recipient"]["name"] == "Jane Doe"
+    assert vdata["credential"]["document_type"] == "internship_letter"
+    assert vdata["credential"]["attributes"]["issuer_name"] == "DeepMind Innovations"
+
+

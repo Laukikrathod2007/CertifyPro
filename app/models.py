@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, text
+from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import relationship
 
 from .database import Base
@@ -99,6 +99,7 @@ class SendAttempt(Base):
     participant_id = Column(Integer, ForeignKey("participants.id"), nullable=False, index=True)
     status = Column(String(50), nullable=False)
     error_message = Column(Text, nullable=True)
+    provider = Column(String(50), nullable=True)  # 'brevo', 'resend', or legacy provider
     attempted_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     participant = relationship("Participant", back_populates="attempts_log")
@@ -132,6 +133,22 @@ class EmailJob(Base):
     lease_expires_at = Column(DateTime, nullable=True, index=True)
     last_error = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class EmailQuota(Base):
+    """Daily email quota tracking per provider for intelligent load distribution."""
+    __tablename__ = "email_quota"
+
+    id = Column(Integer, primary_key=True, index=True)
+    provider = Column(String(50), nullable=False)  # 'brevo', 'resend'
+    date = Column(Date, nullable=False)  # Date of quota (resets daily)
+    count = Column(Integer, nullable=False, default=0)  # Number of emails sent
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    __table_args__ = (
+        Index("ix_email_quota_provider_date", "provider", "date", unique=True),
+    )
+
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
 

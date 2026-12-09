@@ -4,6 +4,13 @@
 
 Developed and maintained by **Laukik Rathod**.
 
+For an evidence-based description of current behavior and the prioritized reliability roadmap, see [implementation status and roadmap](docs/implementation_status.md).
+The longer competitor benchmark and production learning path are in [competitive product strategy](docs/competitive_product_strategy.md).
+
+Integration automation status and Google Forms setup are documented in [the integrations guide](docs/integrations/README.md). The dashboard can create/revoke keys, and an idempotent form event can generate and send one recipient's certificate.
+Production configuration, deployment limits, and the mandatory staging gate are documented in [the deployment guide](docs/deployment_guide.md).
+We keep research, roadmap, and implementation notes in separate folders under `docs/research/`, `docs/roadmap/`, and `docs/engineering-log/`.
+
 ---
 
 ## 🚀 Features
@@ -12,16 +19,18 @@ Developed and maintained by **Laukik Rathod**.
 - **Resolution Independence**: Uses a ratio-based coordinate system (0–1) ensuring that certificates look identical on any template resolution.
 - **Bulk Processing**: Import hundreds of participants via CSV and generate PDFs in seconds.
 - **Automated Dispatch**: Integrated SMTP engine for bulk emailing with PDF attachments and rate-limit handling.
-- **Robust Persistence**: SQLite-backed participant tracking and JSON-based layout versioning.
-- **Production Ready**: Optimized for speed, reliability, and clean code standards.
+- **Persistent Job Records**: Dispatch progress and expiring worker leases are stored in the database so queued work can be reclaimed after process failure.
+- **Event-Triggered Issuing**: The Google Forms starter and shared API can issue only the recipient associated with an idempotent source event.
+- **Production Setup**: PostgreSQL, versioned Alembic migrations, paid Render compute, persistent storage, and a configured authenticated SMTP provider are required in production.
+- **Operational Limits Documented**: Delivery remains at-least-once across ambiguous SMTP failures; certificate files/layout use mounted local storage and are not shared across service instances.
 
 ---
 
 ## 🛠️ Tech Stack
 
-- **Backend**: Python 3.11+, FastAPI, SQLAlchemy, ReportLab (PDF Engine).
+- **Backend**: Python 3.11+, FastAPI, SQLAlchemy, Alembic, ReportLab (PDF Engine).
 - **Frontend**: Vanilla JavaScript (ES6+), HTML5, CSS3 (Modular design).
-- **Database**: SQLite (Local persistence).
+- **Database**: SQLite for local development; PostgreSQL for production.
 - **Storage**: JSON for layout configuration artifacts.
 
 ---
@@ -36,7 +45,9 @@ certificate_system/
 │   ├── certificate_generator.py # PDF rendering logic (ReportLab)
 │   ├── email_service.py    # SMTP dispatch engine
 │   ├── models.py           # SQLAlchemy database schemas
-│   └── database.py         # DB connection & initialization
+│   └── database.py         # DB connection & migration readiness
+├── migrations/             # Versioned Alembic schema history
+├── integrations/           # External trigger recipes
 ├── templates/              # Certificate PNG templates
 ├── generated/              # Output directory for generated PDFs
 ├── .env                    # System environment variables (SMTP creds)
@@ -67,6 +78,9 @@ cd CertifyPro/certificate_system
 
 # Install dependencies
 pip install -r requirements.txt
+
+# Initialize or upgrade your local database before first launch
+alembic upgrade head
 ```
 
 ### 4. Running the Application
