@@ -531,6 +531,12 @@ assets_dir = static_root / "assets"
 if assets_dir.exists():
     app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
 
+# Public landing page, built in the separate CertifyPro_Landing project and copied here
+# by its sync_to_backend.py. "/landing" redirects to "/landing/" so relative asset paths resolve.
+landing_dir = static_root / "landing"
+if (landing_dir / "index.html").is_file():
+    app.mount("/landing", StaticFiles(directory=landing_dir, html=True), name="landing")
+
 
 def _serve_app() -> FileResponse:
     """Serve the SPA index.html; used by /, /setup, /editor."""
