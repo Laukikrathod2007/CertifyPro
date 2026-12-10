@@ -68,10 +68,18 @@ def _validate_production_configuration() -> None:
     if not production:
         return
 
-    required = ("SENDER_EMAIL", "APP_PASSWORD", "VERIFY_BASE_URL")
+    required = ("SENDER_EMAIL", "VERIFY_BASE_URL")
     missing = [name for name in required if not os.getenv(name, "").strip()]
     if missing:
         raise RuntimeError("Missing required production settings: " + ", ".join(missing))
+    # Email can go through an HTTPS API provider (Brevo/Resend) or Gmail SMTP.
+    if not any(os.getenv(name, "").strip() for name in ("BREVO_API_KEY", "RESEND_API_KEY", "APP_PASSWORD")):
+        raise RuntimeError(
+            "Configure an email provider: BREVO_API_KEY, RESEND_API_KEY or APP_PASSWORD."
+        )
+    # Render's filesystem is ephemeral, so files must live in object storage.
+    if os.getenv("RENDER") and os.getenv("STORAGE_BACKEND", "local").strip().lower() != "r2":
+        raise RuntimeError("On Render, set STORAGE_BACKEND=r2 so certificates and templates persist.")
     verify_url = os.getenv("VERIFY_BASE_URL", "").strip()
     if not verify_url.startswith("https://"):
         raise RuntimeError("VERIFY_BASE_URL must use HTTPS in production.")
