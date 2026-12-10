@@ -133,6 +133,7 @@ class EmailJob(Base):
     lease_expires_at = Column(DateTime, nullable=True, index=True)
     last_error = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
 
 class EmailQuota(Base):
@@ -148,8 +149,6 @@ class EmailQuota(Base):
     __table_args__ = (
         Index("ix_email_quota_provider_date", "provider", "date", unique=True),
     )
-
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
 
 class IntegrationKey(Base):
