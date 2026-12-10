@@ -1,67 +1,65 @@
 services:
   - type: web
     name: certifypro
-    env: python
-    # Minimum paid plan: Render documents free services as non-production and
-    # persistent disks are available only on paid services.
-    plan: starter
+    runtime: python
+    # Free plan limits (https://render.com/docs/free):
+    # - spins down after 15 minutes idle; the first request then takes ~1 minute
+    # - the filesystem is wiped on every restart, so files go to Cloudflare R2
+    # - outbound SMTP ports are blocked, so email goes through Brevo/Resend (HTTPS)
+    # - no pre-deploy command, so migrations run in the start command
+    plan: free
     region: singapore          # closest to India — lower latency
 
     # Frontend is pre-built static content in app/static/.
     buildCommand: "pip install -r requirements.txt"
-    preDeployCommand: "alembic upgrade head"
 
-    # Start: bind to 0.0.0.0 so Render can route traffic.
-    # $PORT is provided by Render automatically.
-    startCommand: "uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1"
+    # Migrate, then start. Bind to 0.0.0.0; Render provides $PORT.
+    startCommand: "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1"
     healthCheckPath: /ready
 
-    # Durable local artifacts; PostgreSQL is provisioned separately.
-    disk:
-      name: certifypro-data
-      mountPath: /var/data/certifypro
-      sizeGB: 1
-
     envVars:
-      # Required: a private random secret for signing JWT access tokens
-      - key: SECRET_KEY
-        sync: false
+      - key: PYTHON_VERSION
+        value: "3.11.9"
 
       - key: ENVIRONMENT
         value: production
+
+      # Required: a private random secret for signing JWT access tokens
+      - key: SECRET_KEY
+        generateValue: true
 
       # One-time registration secret; remove after creating the first admin.
       - key: BOOTSTRAP_ADMIN_TOKEN
         sync: false
 
-      - key: CERTIFYPRO_DATA_DIR
-        value: /var/data/certifypro
-
-      # Gmail credentials — set these in Render dashboard, never commit to git
-      - key: SENDER_EMAIL
-        sync: false
-      - key: APP_PASSWORD
-        sync: false
-      - key: SMTP_HOST
-        value: smtp.gmail.com
-      - key: SMTP_PORT
-        value: "465"
-      - key: SMTP_USE_SSL
-        value: "true"
-      - key: SMTP_USE_STARTTLS
-        value: "false"
-
-      # Verification URL base — set to your Render URL after first deploy
-      # Example: https://certifypro.onrender.com
-      - key: VERIFY_BASE_URL
-        sync: false
-
-      # Required PostgreSQL URL with TLS; production startup rejects SQLite.
+      # PostgreSQL URL with TLS (use Neon's free tier; Render's free
+      # Postgres is deleted after 30 days). Production rejects SQLite.
       - key: DATABASE_URL
         sync: false
 
-      # Optional: sender display name in emails
+      # Public HTTPS URL, e.g. https://certifypro.onrender.com
+      - key: VERIFY_BASE_URL
+        sync: false
+
+      # Storage: Cloudflare R2 (10 GB free). Required on Render.
+      - key: STORAGE_BACKEND
+        value: r2
+      - key: R2_ENDPOINT
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_NAME
+        sync: false
+
+      # Email: Brevo (300/day) first, Resend (100/day) as backup.
+      - key: BREVO_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      # Sender address; must be verified in Brevo and Resend.
+      - key: SENDER_EMAIL
+        sync: false
       - key: SENDER_NAME
         value: "CertifyPro"
-
-databases: []   # Provision PostgreSQL and supply its URL through DATABASE_URL.
