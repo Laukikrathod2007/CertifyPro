@@ -9,6 +9,9 @@ Tests cover:
 - Database quota persistence
 """
 
+import os
+from contextlib import contextmanager
+
 import pytest
 from datetime import datetime, date
 from unittest.mock import Mock, patch
@@ -19,6 +22,22 @@ from app.email_providers.brevo_provider import BrevoProvider
 from app.email_providers.resend_provider import ResendProvider
 from app.email_providers.dual_provider_service import DualProviderEmailService
 from app import models
+
+_PROVIDER_KEYS = ("BREVO_API_KEY", "RESEND_API_KEY")
+
+
+@contextmanager
+def provider_env(values):
+    """Set only the email provider keys for a test.
+
+    patch.dict(os.environ, ..., clear=True) removes SYSTEMROOT and PATH on
+    Windows, which makes socket and SSL initialisation hang.
+    """
+    with patch.dict("os.environ", values):
+        for key in _PROVIDER_KEYS:
+            if key not in values:
+                os.environ.pop(key, None)
+        yield
 
 
 @pytest.fixture
@@ -46,7 +65,7 @@ class TestBrevoProvider:
     
     def test_init_missing_key_raises(self):
         """Should raise if API key not provided."""
-        with patch.dict('os.environ', {}, clear=True):
+        with provider_env({}):
             with pytest.raises(ValueError, match="BREVO_API_KEY not configured"):
                 BrevoProvider()
     
@@ -117,7 +136,7 @@ class TestResendProvider:
     
     def test_init_missing_key_raises(self):
         """Should raise if API key not provided."""
-        with patch.dict('os.environ', {}, clear=True):
+        with provider_env({}):
             with pytest.raises(ValueError, match="RESEND_API_KEY not configured"):
                 ResendProvider()
     
@@ -175,13 +194,13 @@ class TestDualProviderEmailService:
     
     def test_init_no_providers_configured(self, mock_db):
         """Should warn when no providers are configured."""
-        with patch.dict('os.environ', {}, clear=True):
+        with provider_env({}):
             service = DualProviderEmailService(mock_db)
             assert len(service.providers) == 0
     
     def test_init_with_brevo_only(self, mock_db):
         """Should initialize with Brevo when API key provided."""
-        with patch.dict('os.environ', {'BREVO_API_KEY': 'test-brevo-key'}, clear=True):
+        with provider_env({'BREVO_API_KEY': 'test-brevo-key'}):
             service = DualProviderEmailService(mock_db)
             assert len(service.providers) == 1
             assert service.providers[0][0].get_provider_name() == "Brevo"
@@ -189,10 +208,10 @@ class TestDualProviderEmailService:
     
     def test_init_with_both_providers(self, mock_db):
         """Should initialize with both providers."""
-        with patch.dict('os.environ', {
+        with provider_env({
             'BREVO_API_KEY': 'test-brevo-key',
             'RESEND_API_KEY': 'test-resend-key',
-        }, clear=True):
+        }):
             service = DualProviderEmailService(mock_db)
             assert len(service.providers) == 2
             assert service.providers[0][0].get_provider_name() == "Brevo"
@@ -200,7 +219,7 @@ class TestDualProviderEmailService:
     
     def test_send_no_providers_fails(self, mock_db, test_message):
         """Should fail gracefully when no providers configured."""
-        with patch.dict('os.environ', {}, clear=True):
+        with provider_env({}):
             service = DualProviderEmailService(mock_db)
             result = service.send_email(test_message)
             
@@ -209,7 +228,7 @@ class TestDualProviderEmailService:
     
     def test_send_primary_success(self, mock_db, test_message):
         """Should send via primary provider (Brevo) when quota available."""
-        with patch.dict('os.environ', {'BREVO_API_KEY': 'test-key'}, clear=True):
+        with provider_env({'BREVO_API_KEY': 'test-key'}):
             service = DualProviderEmailService(mock_db)
             
             # Mock successful send
@@ -229,10 +248,10 @@ class TestDualProviderEmailService:
     
     def test_send_primary_exhausted_fails_to_secondary(self, mock_db, test_message):
         """Should failover to secondary when primary quota exhausted."""
-        with patch.dict('os.environ', {
+        with provider_env({
             'BREVO_API_KEY': 'test-brevo',
             'RESEND_API_KEY': 'test-resend',
-        }, clear=True):
+        }):
             service = DualProviderEmailService(mock_db)
             
             # Mock Brevo exhausted (300/300 used)
@@ -263,10 +282,10 @@ class TestDualProviderEmailService:
     
     def test_send_all_exhausted_fails(self, mock_db, test_message):
         """Should fail when all providers exhausted."""
-        with patch.dict('os.environ', {
+        with provider_env({
             'BREVO_API_KEY': 'test-brevo',
             'RESEND_API_KEY': 'test-resend',
-        }, clear=True):
+        }):
             service = DualProviderEmailService(mock_db)
             
             # Mock both providers exhausted
@@ -285,10 +304,10 @@ class TestDualProviderEmailService:
     
     def test_get_quota_status(self, mock_db):
         """Should return quota status for all providers."""
-        with patch.dict('os.environ', {
+        with provider_env({
             'BREVO_API_KEY': 'test-brevo',
             'RESEND_API_KEY': 'test-resend',
-        }, clear=True):
+        }):
             service = DualProviderEmailService(mock_db)
             
             # Mock quota records
@@ -308,7 +327,7 @@ class TestDualProviderEmailService:
     
     def test_quota_persistence(self, mock_db, test_message):
         """Should persist quota count to database after successful send."""
-        with patch.dict('os.environ', {'BREVO_API_KEY': 'test-key'}, clear=True):
+        with provider_env({'BREVO_API_KEY': 'test-key'}):
             service = DualProviderEmailService(mock_db)
             
             # Mock successful send
