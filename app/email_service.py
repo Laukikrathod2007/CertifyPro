@@ -182,7 +182,6 @@ def _send_via_smtp(
     app_password = os.getenv("APP_PASSWORD")
 
     if not sender_email or not app_password:
-    if not sender_email or not app_password:
         raise RuntimeError(
             "Gmail SMTP credentials not configured. "
             "Set SENDER_EMAIL and APP_PASSWORD in .env, "
