@@ -48,3 +48,13 @@ frontend/coverage/
 *.egg-info/
 dist/
 build/
+
+# Real participant data and generated certificates - never commit
+workshop_participants.csv
+tests/fixtures/workshop_participants.csv
+generated/
+storage_data/
+backups/
+*.sql.gz
+*.tar.gz
+data/
