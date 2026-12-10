@@ -1,5 +1,17 @@
 # CertifyPro - Session Summary
 
+> **Correction (measured 2026-12-10).** Earlier figures in this document were
+> overstated. Measured values:
+>
+> - New production files (storage, email providers, backup scripts, 2 migrations): **1,407 lines**
+> - New test files (`test_storage.py`, `test_email_providers.py`): **586 lines**
+> - Phase 1 docs (11 files): **4,031 lines**. `PRODUCTION_MASTER_PLAN.md` is a 56-line outline, not 2,530 lines.
+> - Test suite: **71 passed, 1 skipped** (the R2 test needs credentials). This is after two fixes:
+>   `EmailJob.updated_at` had been misplaced into `EmailQuota`, which broke the email job runner,
+>   and the provider tests cleared the whole environment, which made them hang on Windows.
+> - Real participant data (`workshop_participants.csv`) was removed from the unpushed history.
+
+
 **Date:** 2026-12-09  
 **Session Duration:** 7 hours total  
 **Work Completed:** Phase 1, Week 1 (Days 1-5)
