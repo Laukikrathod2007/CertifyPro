@@ -60,3 +60,6 @@ backups/
 data/
 .neon
 node_modules/
+# Design-tool scratch files and TypeScript incremental build info
+.taste-skill/
+frontend/tsconfig.tsbuildinfo
