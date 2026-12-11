@@ -41,7 +41,9 @@ services:
       - key: VERIFY_BASE_URL
         sync: false
 
-      # Storage: Cloudflare R2 (10 GB free). Required on Render.
+      # Storage: any S3-compatible store. Required on Render.
+      # - Neon Object Storage (5 GB free): R2_REGION=ap-southeast-1, R2_FORCE_PATH_STYLE=true
+      # - Cloudflare R2 (10 GB free):      R2_REGION=auto,           R2_FORCE_PATH_STYLE=false
       - key: STORAGE_BACKEND
         value: r2
       - key: R2_ENDPOINT
@@ -51,6 +53,10 @@ services:
       - key: R2_SECRET_ACCESS_KEY
         sync: false
       - key: R2_BUCKET_NAME
+        sync: false
+      - key: R2_REGION
+        sync: false
+      - key: R2_FORCE_PATH_STYLE
         sync: false
 
       # Email: Brevo (300/day) first, Resend (100/day) as backup.
