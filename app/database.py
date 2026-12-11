@@ -8,13 +8,22 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.getenv("CERTIFYPRO_DATA_DIR", str(PROJECT_ROOT))).expanduser().resolve()
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH = DATA_DIR / "certificates.db"
-DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{DB_PATH}")
-if DATABASE_URL.startswith("postgres://"):
-    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+def normalize_database_url(url: str) -> str:
+    """Pin PostgreSQL URLs to the installed psycopg2 driver.
+
+    SQLAlchemy 2.1 maps a bare ``postgresql://`` URL to psycopg (v3), which
+    is not installed; Neon and Render hand out bare URLs.
+    """
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg2://" + url[len(prefix):]
+    return url
+
+
+DATABASE_URL = normalize_database_url(os.getenv("DATABASE_URL", f"sqlite:///{DB_PATH}"))
 
 if os.getenv("ENVIRONMENT", "").lower() == "production" or os.getenv("RENDER"):
-    configured_database_url = os.getenv("DATABASE_URL", "")
-    if not configured_database_url or not configured_database_url.startswith(("postgresql://", "postgresql+psycopg2://")):
+    if not DATABASE_URL.startswith("postgresql+psycopg2://"):
         raise RuntimeError("Production requires a configured PostgreSQL DATABASE_URL.")
 
 connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
