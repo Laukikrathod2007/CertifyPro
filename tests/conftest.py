@@ -11,16 +11,26 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+TEST_DB_PATH = Path(__file__).resolve().parent / "test_suite.db"
+TEST_DATABASE_URL = f"sqlite:///{TEST_DB_PATH}"
+
 os.environ["ENVIRONMENT"] = "test"
 os.environ["SECRET_KEY"] = "test-secret-key-32-bytes-long-for-testing"
 os.environ["VERIFY_BASE_URL"] = "http://testserver"
+# app.main loads .env, which may hold a real (production) DATABASE_URL.
+# load_dotenv does not override variables that are already set, so pin the
+# app database here, before any app module is imported. It is a separate,
+# freshly migrated file; the test sessions use TEST_DATABASE_URL below.
+APP_DB_PATH = Path(__file__).resolve().parent / "test_app_engine.db"
+if APP_DB_PATH.exists():
+    APP_DB_PATH.unlink()
+APP_DATABASE_URL = f"sqlite:///{APP_DB_PATH}"
+os.environ["DATABASE_URL"] = APP_DATABASE_URL
+os.environ["STORAGE_BACKEND"] = "local"
 
 from app.database import Base, get_db
 from app.main import app
 import app.models as models
-
-TEST_DB_PATH = Path(__file__).resolve().parent / "test_suite.db"
-TEST_DATABASE_URL = f"sqlite:///{TEST_DB_PATH}"
 
 test_engine = create_engine(TEST_DATABASE_URL, connect_args={"check_same_thread": False})
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
