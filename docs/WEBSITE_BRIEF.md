@@ -131,7 +131,7 @@ Don't invent user counts, customer logos or testimonials. There are no real ones
 | Error / revoked | `#f43f5e` |
 | Warning / expired | `#f59e0b` |
 | Font | Inter |
-| Logo files | `app/static/favicon.svg`, `app/static/assets/logo.svg` |
+| Logo files | `app/static/favicon.svg`, `frontend/src/assets/mark.svg` |
 
 The four status colors map naturally onto the verification states (valid, revoked, expired), which makes a good visual for the verification section.
 
