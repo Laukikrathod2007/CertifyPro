@@ -302,6 +302,7 @@
     }
     .copy-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   </style>
+  <link rel="stylesheet" href="/assets/public-pages.css">
 </head>
 <body>
 
@@ -323,7 +324,7 @@
     <div class="card-body">
 
       <!-- Event Badge -->
-      <div class="event-badge">🏆 {{ event_label }}</div>
+      <div class="event-badge">{{ event_label }}</div>
 
       <!-- Recipient Name -->
       <div class="cert-name">{{ cert_name }}</div>
@@ -405,7 +406,7 @@
     <!-- Footer -->
     <div class="claim-footer">
       <span class="claim-footer-brand">Issued via <a href="/">CertifyPro</a></span>
-      <span class="claim-footer-verify"><a href="{{ verify_url }}">🔒 Verify this credential</a></span>
+      <span class="claim-footer-verify"><a href="{{ verify_url }}">Verify this credential</a></span>
     </div>
   </div>
 
