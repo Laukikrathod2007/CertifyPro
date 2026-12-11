@@ -300,3 +300,46 @@ def test_r2_storage_integration():
     
     # Reset to local
     os.environ["STORAGE_BACKEND"] = "local"
+
+
+_R2_ENV = {
+    "R2_ENDPOINT": "https://example.storage.test",
+    "R2_ACCESS_KEY_ID": "test-access",
+    "R2_SECRET_ACCESS_KEY": "test-secret",
+    "R2_BUCKET_NAME": "test-bucket",
+}
+
+
+def _r2_client_settings(monkeypatch, extra=None):
+    from app.storage.r2 import R2Storage
+
+    for key in ("R2_REGION", "R2_FORCE_PATH_STYLE"):
+        monkeypatch.delenv(key, raising=False)
+    for key, value in {**_R2_ENV, **(extra or {})}.items():
+        monkeypatch.setenv(key, value)
+    client = R2Storage().client
+    return client.meta.region_name, client.meta.config.s3
+
+
+def test_r2_defaults_match_cloudflare(monkeypatch):
+    region, s3_config = _r2_client_settings(monkeypatch)
+    assert region == "auto"
+    assert not (s3_config or {}).get("addressing_style")
+
+
+def test_r2_region_and_path_style_for_neon(monkeypatch):
+    region, s3_config = _r2_client_settings(monkeypatch, {
+        "R2_REGION": "ap-southeast-1",
+        "R2_FORCE_PATH_STYLE": "true",
+    })
+    assert region == "ap-southeast-1"
+    assert s3_config["addressing_style"] == "path"
+
+
+def test_r2_path_style_presigned_url(monkeypatch):
+    from app.storage.r2 import R2Storage
+
+    _r2_client_settings(monkeypatch, {"R2_REGION": "ap-southeast-1", "R2_FORCE_PATH_STYLE": "true"})
+    url = R2Storage().get_signed_url("certificates/org_1/a.pdf", expires_in=3600)
+    assert url.startswith("https://example.storage.test/test-bucket/certificates/org_1/a.pdf?")
+    assert "ap-southeast-1" in url

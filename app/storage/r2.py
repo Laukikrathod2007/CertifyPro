@@ -20,6 +20,10 @@ class R2Storage(StorageBackend):
     - R2_SECRET_ACCESS_KEY: Your R2 secret key
     - R2_BUCKET_NAME: Your bucket name
     - R2_PUBLIC_URL: (Optional) Custom domain for public access
+    - R2_REGION: (Optional) Signing region, default "auto" (R2). Other
+      S3-compatible stores need their real region, e.g. "ap-southeast-1".
+    - R2_FORCE_PATH_STYLE: (Optional) "true" for stores that only accept
+      path-style URLs, such as Neon Object Storage and Supabase Storage.
     """
 
     def __init__(self):
@@ -28,6 +32,8 @@ class R2Storage(StorageBackend):
         self.secret_key = os.getenv("R2_SECRET_ACCESS_KEY")
         self.bucket_name = os.getenv("R2_BUCKET_NAME")
         self.public_url = os.getenv("R2_PUBLIC_URL")  # Optional custom domain
+        self.region = (os.getenv("R2_REGION") or "auto").strip()
+        self.force_path_style = os.getenv("R2_FORCE_PATH_STYLE", "").strip().lower() in {"1", "true", "yes"}
 
         if not all([self.endpoint, self.access_key, self.secret_key, self.bucket_name]):
             raise ValueError(
@@ -35,14 +41,18 @@ class R2Storage(StorageBackend):
                 "R2_SECRET_ACCESS_KEY, and R2_BUCKET_NAME environment variables"
             )
 
-        # Create S3 client configured for R2
+        config_kwargs = {"signature_version": "s3v4"}
+        if self.force_path_style:
+            config_kwargs["s3"] = {"addressing_style": "path"}
+
+        # Create S3 client configured for R2 or another S3-compatible store
         self.client = boto3.client(
             "s3",
             endpoint_url=self.endpoint,
             aws_access_key_id=self.access_key,
             aws_secret_access_key=self.secret_key,
-            config=Config(signature_version="s3v4"),
-            region_name="auto",  # R2 uses 'auto' region
+            config=Config(**config_kwargs),
+            region_name=self.region,
         )
 
     def save_file(self, key: str, content: bytes, content_type: str = "application/octet-stream") -> str:
