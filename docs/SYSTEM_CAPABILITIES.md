@@ -34,7 +34,7 @@ flowchart LR
     A["Person Fills Google Form"] --> B["Apps Script Fires"]
     B --> C["POST /api/v1/credentials"]
     C --> D["Background Worker Generates PDF"]
-    D --> E["SMTP Sends Email"]
+    D --> E["Brevo / Resend Sends Email"]
     E --> F["Person Gets Certificate in Inbox"]
 ```
 
@@ -263,6 +263,7 @@ flowchart LR
 |---|---|---|
 | Health check (liveness) | `GET /health` | Returns `{ "status": "ok" }` |
 | Readiness check | `GET /ready` | Returns `{ "status": "ready" }` with DB connectivity verification |
+| Email quota | `GET /email-quota` | Brevo and Resend usage for today: used, limit, remaining |
 
 **Security features built-in:**
 - JWT bearer authentication with bcrypt password hashing
@@ -279,9 +280,9 @@ flowchart LR
 
 | Category | Count |
 |---|---|
-| **Total API Endpoints** | 56 |
-| **Database Models** | 7 (User, BootstrapClaim, Organization, Participant, SendAttempt, EmailJob, IntegrationKey, IntegrationEvent) |
-| **Automated Tests** | 31 (all passing) |
+| **Total API Endpoints** | 61 |
+| **Database Models** | 9 (User, BootstrapClaim, Organization, Participant, SendAttempt, EmailJob, EmailQuota, IntegrationKey, IntegrationEvent) |
+| **Automated Tests** | 82 (81 passing, 1 skipped without R2 credentials) |
 | **Operation Methods** | 4 (Manual Dashboard, Google Forms Auto, Live Google Sheets URL Sync, External API) |
 | **HTML Verification Pages** | 4 (valid, revoked, expired, not found) |
 | **Integration Platforms** | 10+ (via universal API endpoint) |
