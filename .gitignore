@@ -58,3 +58,5 @@ backups/
 *.sql.gz
 *.tar.gz
 data/
+.neon
+node_modules/
