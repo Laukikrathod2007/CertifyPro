@@ -2655,6 +2655,11 @@ def delete_participants(db: Session = Depends(get_db), current_user: models.User
         db.query(models.SendAttempt).filter(
             models.SendAttempt.participant_id.in_(participant_ids)
         ).delete(synchronize_session=False)
+        # API idempotency receipts point at participants (NOT NULL foreign key);
+        # PostgreSQL refuses to delete the participants while they exist.
+        db.query(models.IntegrationEvent).filter(
+            models.IntegrationEvent.participant_id.in_(participant_ids)
+        ).delete(synchronize_session=False)
         _participant_query(db, current_user).delete(synchronize_session=False)
     db.commit()
     # Remove only files no other tenant still references.

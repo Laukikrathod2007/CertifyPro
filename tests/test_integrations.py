@@ -339,3 +339,36 @@ def test_multi_field_document_generation(client, auth_headers, db_session):
     assert vdata["credential"]["attributes"]["issuer_name"] == "DeepMind Innovations"
 
 
+
+
+def test_delete_all_participants_removes_api_event_receipts(client, auth_headers, db_session):
+    """Participants issued through the API have IntegrationEvent receipts with a
+    NOT NULL foreign key; deleting all participants must remove those first."""
+    import hashlib
+    import uuid
+
+    from app import models
+
+    user = db_session.query(models.User).filter(models.User.email == "admin@test.com").first()
+    org_id = user.organization.id if user.organization else None
+    key = models.IntegrationKey(
+        owner_id=user.id, org_id=org_id, name="Receipt Key", key_prefix="cpk_test",
+        key_hash=hashlib.sha256(uuid.uuid4().bytes).hexdigest(),
+    )
+    job = models.EmailJob(id=str(uuid.uuid4()), owner_id=user.id, org_id=org_id, status="completed", total=1)
+    participant = models.Participant(
+        name="API Person", email="api.person@test.com", status="sent",
+        verify_token=str(uuid.uuid4()), org_id=org_id,
+    )
+    db_session.add_all([key, job, participant])
+    db_session.flush()
+    db_session.add(models.IntegrationEvent(
+        integration_key_id=key.id, source_event_id="evt-1",
+        participant_id=participant.id, job_id=job.id,
+    ))
+    db_session.commit()
+
+    resp = client.delete("/participants", headers=auth_headers)
+    assert resp.status_code == 200, resp.text
+    assert db_session.query(models.IntegrationEvent).filter_by(source_event_id="evt-1").count() == 0
+    assert db_session.query(models.Participant).filter_by(email="api.person@test.com").count() == 0
