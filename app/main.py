@@ -1469,44 +1469,53 @@ def preview_live(request: PreviewLiveRequest, current_user: models.User = Depend
 @app.get("/download-certificates")
 def download_certificates(db: Session = Depends(get_db), current_user: models.User = Depends(require_organization)) -> StreamingResponse:
     """
-    Download a ZIP archive of all generated PDFs in generated/.
+    Download a ZIP archive of the organization's certificate PDFs.
+
+    PDFs come from durable storage (R2 / Neon Object Storage); on a local
+    backend, or for older records, the file in generated/ is used.
     """
     import zipfile
-
-    if not GENERATED_DIR.exists():
-        raise HTTPException(status_code=404, detail="No generated folder found.")
-
-    owned_files = {
-        participant.certificate_file
-        for participant in _participant_query(db, current_user).all()
-        if participant.certificate_file
-    }
-    pdfs = sorted(
-        path for path in GENERATED_DIR.glob("*.pdf")
-        if path.is_file() and path.name in owned_files
-    )
-    if not pdfs:
-        raise HTTPException(status_code=404, detail="No generated PDF certificates found.")
-
+    storage = get_certificate_storage()
     buf = tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024, mode="w+b")
+    added = 0
+    used_names: set = set()
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for p in pdfs:
-            zf.write(p, arcname=p.name)
+        for participant in _participant_query(db, current_user).all():
+            data = None
+            arcname = None
+            if participant.storage_key:
+                try:
+                    data = storage.get_file(participant.storage_key)
+                    arcname = Path(participant.storage_key).name
+                except FileNotFoundError:
+                    data = None
+                except Exception:
+                    logger.exception("Could not read stored certificate %s", participant.storage_key)
+                    data = None
+            if data is None and participant.certificate_file:
+                local = GENERATED_DIR / os.path.basename(participant.certificate_file)
+                if local.is_file():
+                    data = local.read_bytes()
+                    arcname = local.name
+            if data is None or not arcname or arcname in used_names:
+                continue
+            used_names.add(arcname)
+            zf.writestr(arcname, data)
+            added += 1
+    if not added:
+        buf.close()
+        raise HTTPException(status_code=404, detail="No generated PDF certificates found.")
     buf.seek(0)
-
     def stream_zip():
         try:
             while chunk := buf.read(1024 * 1024):
                 yield chunk
         finally:
             buf.close()
-
     headers = {
         "Content-Disposition": 'attachment; filename="certificates.zip"'
     }
     return StreamingResponse(stream_zip(), media_type="application/zip", headers=headers)
-
-
 @app.get("/generated/{filename}")
 def download_generated_file(
     filename: str,

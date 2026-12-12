@@ -174,3 +174,37 @@ def test_delete_all_participants_removes_stored_pdfs(client, org_auth_headers, d
     assert resp.status_code == 200, resp.text
     # Its own PDF is gone, an already-missing one is ignored, unrelated files stay.
     assert store.files == {"certificates/keep.pdf": b"k"}
+
+
+def test_zip_download_includes_pdfs_kept_only_in_storage(client, org_auth_headers, db_session, monkeypatch):
+    """On R2 certificates have a storage key and no local file; the ZIP must still contain them."""
+    import io
+    import uuid
+    import zipfile
+
+    from app import main, models
+
+    class Store:
+        files = {"certificates/org_1/A_a_tok.pdf": b"%PDF-A", "certificates/org_1/B_b_tok.pdf": b"%PDF-B"}
+
+        def get_file(self, key):
+            if key not in self.files:
+                raise FileNotFoundError(key)
+            return self.files[key]
+
+    monkeypatch.setattr(main, "get_certificate_storage", lambda: Store())
+    user = db_session.query(models.User).filter(models.User.email == "admin@test.com").first()
+    org_id = user.organization.id
+    for name, key in (("A", "certificates/org_1/A_a_tok.pdf"), ("B", "certificates/org_1/B_b_tok.pdf"),
+                      ("Gone", "certificates/org_1/missing.pdf")):
+        db_session.add(models.Participant(
+            name=name, email=f"{name.lower()}@example.com", status="sent",
+            verify_token=str(uuid.uuid4()), org_id=org_id, storage_key=key, certificate_file=None,
+        ))
+    db_session.commit()
+
+    resp = client.get("/download-certificates", headers=org_auth_headers)
+    assert resp.status_code == 200, resp.text
+    with zipfile.ZipFile(io.BytesIO(resp.content)) as zf:
+        assert sorted(zf.namelist()) == ["A_a_tok.pdf", "B_b_tok.pdf"]
+        assert zf.read("A_a_tok.pdf") == b"%PDF-A"
