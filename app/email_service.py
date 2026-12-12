@@ -1,4 +1,5 @@
 import os
+from typing import Optional, Tuple
 from email.message import EmailMessage as SMTPEmailMessage
 from pathlib import Path
 import logging
@@ -14,17 +15,33 @@ from app.email_providers.dual_provider_service import DualProviderEmailService
 logger = logging.getLogger(__name__)
 
 
+def _resolve_pdf(pdf_path: Optional[str], pdf_bytes: Optional[bytes], pdf_filename: Optional[str]) -> Tuple[str, bytes]:
+    """Return (attachment name, PDF bytes) from bytes if given, else from a local file.
+
+    With remote storage (R2) there is no local file, so callers pass the bytes. An
+    empty pdf_path must never be opened: Path("") is the current directory.
+    """
+    if pdf_bytes is not None:
+        return pdf_filename or "certificate.pdf", pdf_bytes
+    pdf_file = Path(pdf_path) if pdf_path else None
+    if pdf_file is None or not pdf_file.is_file():
+        raise FileNotFoundError(f"Certificate PDF not found at {pdf_path or '(no path)'}")
+    return pdf_file.name, pdf_file.read_bytes()
+
+
 def send_certificate_email(
     display_name: str,
     recipient_email: str,
-    pdf_path: str,
-    certificate_name: str,
+    pdf_path: str = "",
+    certificate_name: str = "",
     subject: str = None,
     message_body: str = None,
     claim_url: str = None,
     tracking_pixel_url: str = None,
     db: Session = None,
     use_legacy_smtp: bool = False,
+    pdf_bytes: Optional[bytes] = None,
+    pdf_filename: Optional[str] = None,
 ) -> str:
     """
     Send a rich HTML email with the certificate attached and a claim link.
@@ -36,6 +53,9 @@ def send_certificate_email(
     tracking_pixel_url: 1x1 PNG URL for open tracking. When the email client
                         loads images, our server records the open timestamp.
     db:                 Database session for quota tracking (required for dual-provider)
+    pdf_bytes:          The certificate PDF itself. Needed when storage is remote (R2),
+                        because there is then no local file at pdf_path.
+    pdf_filename:       Attachment name used with pdf_bytes.
     use_legacy_smtp:    Force Gmail SMTP (default: False)
     
     Returns:
@@ -57,6 +77,8 @@ def send_certificate_email(
                 display_name=display_name,
                 recipient_email=recipient_email,
                 pdf_path=pdf_path,
+                pdf_bytes=pdf_bytes,
+                pdf_filename=pdf_filename,
                 certificate_name=certificate_name,
                 subject=subject,
                 message_body=message_body,
@@ -79,6 +101,8 @@ def send_certificate_email(
         display_name=display_name,
         recipient_email=recipient_email,
         pdf_path=pdf_path,
+        pdf_bytes=pdf_bytes,
+        pdf_filename=pdf_filename,
         certificate_name=certificate_name,
         subject=subject,
         message_body=message_body,
@@ -102,6 +126,8 @@ def _send_via_dual_provider(
     sender_email: str,
     sender_name: str,
     db: Session,
+    pdf_bytes: Optional[bytes] = None,
+    pdf_filename: Optional[str] = None,
 ) -> str:
     """
     Send email via dual-provider service (Brevo/Resend).
@@ -135,12 +161,7 @@ def _send_via_dual_provider(
     )
     
     # Read PDF attachment
-    pdf_file = Path(pdf_path)
-    if not pdf_file.exists():
-        raise FileNotFoundError(f"Certificate PDF not found at {pdf_file}")
-    
-    with pdf_file.open("rb") as f:
-        pdf_data = f.read()
+    attachment_name, pdf_data = _resolve_pdf(pdf_path, pdf_bytes, pdf_filename)
     
     # Create provider message
     message = ProviderEmailMessage(
@@ -151,7 +172,7 @@ def _send_via_dual_provider(
         text_body=text_body,
         from_email=sender_email,
         from_name=sender_name,
-        attachments=[(pdf_file.name, pdf_data, "application/pdf")],
+        attachments=[(attachment_name, pdf_data, "application/pdf")],
     )
     
     # Send via dual-provider
@@ -175,6 +196,8 @@ def _send_via_smtp(
     tracking_pixel_url: str,
     sender_email: str,
     sender_name: str,
+    pdf_bytes: Optional[bytes] = None,
+    pdf_filename: Optional[str] = None,
 ) -> None:
     """
     Legacy Gmail SMTP send (fallback).
@@ -215,18 +238,12 @@ def _send_via_smtp(
     msg.add_alternative(html_body, subtype="html")
 
     # Attach PDF
-    pdf_file = Path(pdf_path)
-    if not pdf_file.exists():
-        raise FileNotFoundError(f"Certificate PDF not found at {pdf_file}")
-
-    with pdf_file.open("rb") as f:
-        pdf_data = f.read()
-
+    attachment_name, pdf_data = _resolve_pdf(pdf_path, pdf_bytes, pdf_filename)
     msg.add_attachment(
         pdf_data,
         maintype="application",
         subtype="pdf",
-        filename=pdf_file.name,
+        filename=attachment_name,
     )
 
     # Send via SMTP
