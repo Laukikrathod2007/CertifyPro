@@ -11,7 +11,14 @@ def _create_test_image_bytes():
     return buf.getvalue()
 
 
+def _ensure_org(client, headers):
+    if client.get("/organizations/me", headers=headers).json().get("organization") is None:
+        resp = client.post("/organizations", json={"name": "Template Org"}, headers=headers)
+        assert resp.status_code == 200, resp.text
+
+
 def test_builtin_templates_flow(client, auth_headers):
+    _ensure_org(client, auth_headers)
     # 1. List templates
     resp = client.get("/builtin-templates", headers=auth_headers)
     assert resp.status_code == 200
@@ -37,6 +44,7 @@ def test_builtin_templates_flow(client, auth_headers):
 
 
 def test_builtin_template_invalid_use(client, auth_headers):
+    _ensure_org(client, auth_headers)
     missing_use = client.post("/builtin-templates/nonexistent_xyz/use", headers=auth_headers)
     assert missing_use.status_code == 404
 
@@ -104,10 +112,10 @@ class _MemoryStorage:
 
 def test_custom_template_survives_lost_local_disk(client, auth_headers, db_session, monkeypatch):
     """An ephemeral disk (Render free) loses the local copy; storage restores it."""
-    from app import main, models
+    from app import main, models, org_templates
 
     storage = _MemoryStorage()
-    monkeypatch.setattr(main, "get_certificate_storage", lambda: storage)
+    monkeypatch.setattr(org_templates, "get_certificate_storage", lambda: storage)
 
     user = db_session.query(models.User).filter(models.User.email == "admin@test.com").first()
     org = user.organization
@@ -136,3 +144,45 @@ def test_custom_template_survives_lost_local_disk(client, auth_headers, db_sessi
     assert storage.files == {}
     db_session.refresh(org)
     assert org.template_storage_key is None
+
+
+def test_builtin_template_is_saved_for_the_organization(client, auth_headers, db_session, monkeypatch):
+    """Choosing a built-in design stores it per organization, so it survives a wiped disk."""
+    from app import main, models, org_templates
+
+    storage = _MemoryStorage()
+    monkeypatch.setattr(org_templates, "get_certificate_storage", lambda: storage)
+    _ensure_org(client, auth_headers)
+
+    template_id = client.get("/builtin-templates", headers=auth_headers).json()[0]["id"]
+    shared_before = main.TEMPLATE_PATH.read_bytes() if main.TEMPLATE_PATH.exists() else None
+
+    resp = client.post(f"/builtin-templates/{template_id}/use", headers=auth_headers)
+    assert resp.status_code == 200
+
+    org = db_session.query(models.User).filter(models.User.email == "admin@test.com").first().organization
+    db_session.refresh(org)
+    assert org.template_storage_key == f"templates/org_{org.id}/certificate.png"
+    assert org.template_storage_key in storage.files
+    # The shared default background is left alone.
+    shared_after = main.TEMPLATE_PATH.read_bytes() if main.TEMPLATE_PATH.exists() else None
+    assert shared_after == shared_before
+
+    # Simulate a restart that wiped the local disk; the design comes back from storage.
+    (main.DATA_DIR / "templates" / org.custom_template_filename).unlink()
+    preview = client.get("/template-preview", headers=auth_headers)
+    assert preview.status_code == 200
+    assert preview.content == storage.files[org.template_storage_key]
+
+
+def test_builtin_template_requires_an_organization(client, db_session):
+    """An account without an organization cannot change any shared template."""
+    from app import auth, models
+
+    user = models.User(email="no-org@test.com", hashed_password=auth.hash_password("Password123!"))
+    db_session.add(user)
+    db_session.commit()
+    token = auth.create_access_token(user.email)
+    resp = client.post("/builtin-templates/participation_minimal/use",
+                       headers={"Authorization": f"Bearer {token}"})
+    assert resp.status_code == 409

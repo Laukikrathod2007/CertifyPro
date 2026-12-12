@@ -35,7 +35,7 @@ from PIL import Image, UnidentifiedImageError
 # Load project configuration before importing modules that read environment settings.
 load_dotenv(dotenv_path=Path(__file__).resolve().parent.parent / ".env")
 
-from . import models
+from . import models, org_templates
 from .auth import (
     hash_password,
     verify_password,
@@ -128,26 +128,7 @@ def get_effective_layout(org: Optional[models.Organization]) -> dict:
     return load_layout()
 
 
-def _template_storage_key(org: models.Organization) -> str:
-    return f"templates/org_{org.id}/certificate.png"
-
-
-def get_effective_template_path(org: Optional[models.Organization]) -> Path:
-    if org and org.custom_template_filename:
-        custom_path = DATA_DIR / "templates" / org.custom_template_filename
-        if custom_path.exists():
-            return custom_path
-        # Hosts with an ephemeral disk (e.g. Render free) lose the local copy on
-        # restart; restore it from durable storage.
-        if org.template_storage_key:
-            try:
-                data = get_certificate_storage().get_file(org.template_storage_key)
-                custom_path.parent.mkdir(parents=True, exist_ok=True)
-                custom_path.write_bytes(data)
-                return custom_path
-            except Exception:
-                logger.exception("Could not restore template for org %s from storage", org.id)
-    return TEMPLATE_PATH
+get_effective_template_path = org_templates.effective_template_path
 
 
 def _participant_query(db: Session, user: models.User):
@@ -635,21 +616,8 @@ def template_preview(current_user: models.User = Depends(get_current_user)) -> R
 @app.delete("/template")
 def delete_template(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)) -> Dict[str, Any]:
     org = current_user.organization
-    if org and org.custom_template_filename:
-        custom_path = DATA_DIR / "templates" / org.custom_template_filename
-        if custom_path.exists():
-            custom_path.unlink()
-        if org.template_storage_key:
-            try:
-                get_certificate_storage().delete_file(org.template_storage_key)
-            except FileNotFoundError:
-                pass
-            except Exception:
-                logger.exception("Could not delete stored template for org %s", org.id)
-            org.template_storage_key = None
-        org.custom_template_filename = None
-        db.add(org)
-        db.commit()
+    if org:
+        org_templates.delete_org_template(db, org)
     if TEMPLATE_PATH.exists():
         TEMPLATE_PATH.unlink()
     return {"status": "ok", "template_set": False}
@@ -684,23 +652,13 @@ def upload_template(
         data_bytes = output.getvalue()
         org = current_user.organization
         if org:
-            filename = f"org_{org.id}_certificate.png"
-            target_path = DATA_DIR / "templates" / filename
-            target_path.parent.mkdir(parents=True, exist_ok=True)
-            target_path.write_bytes(data_bytes)
-            storage_key = _template_storage_key(org)
             try:
-                get_certificate_storage().save_file(storage_key, data_bytes, "image/png")
-            except Exception as exc:
-                logger.exception("Could not store template for org %s", org.id)
+                org_templates.save_org_template(db, org, data_bytes)
+            except org_templates.TemplateStorageError as exc:
                 raise HTTPException(
                     status_code=503,
                     detail="Template could not be saved to storage. Please try again.",
                 ) from exc
-            org.custom_template_filename = filename
-            org.template_storage_key = storage_key
-            db.add(org)
-            db.commit()
 
         PROJECT_ROOT.joinpath("templates").mkdir(parents=True, exist_ok=True)
         TEMPLATE_PATH.write_bytes(data_bytes)

@@ -1,16 +1,14 @@
 """Authenticated endpoints for browsing and activating built-in designs."""
 
-import os
-import tempfile
-from pathlib import Path
 from typing import Any, Dict, List
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
+from sqlalchemy.orm import Session
 
 from .auth import get_current_user
-from .certificate_generator import TEMPLATE_PATH
-from . import models
+from .database import get_db
+from . import models, org_templates
 from .template_generator import (
     get_template_list,
     get_template_bytes,
@@ -47,27 +45,21 @@ def preview_builtin_template(
 @router.post("/builtin-templates/{template_id}/use")
 def activate_builtin_template(
     template_id: str,
-    _current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
 ) -> Dict[str, Any]:
-    """Atomically replace the active background with a selected built-in PNG."""
+    """Make a built-in design the organization's template, in durable storage."""
+    org = current_user.organization
+    if org is None:
+        raise HTTPException(status_code=409, detail="Create your organization before choosing a template.")
     template = get_template_bytes(template_id)
     if template is None:
         raise HTTPException(status_code=404, detail="Built-in template not found.")
-
-    TEMPLATE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    temporary_path = None
     try:
-        with tempfile.NamedTemporaryFile(
-            mode="wb", prefix=".certificate-", suffix=".tmp",
-            dir=TEMPLATE_PATH.parent, delete=False,
-        ) as temporary_file:
-            temporary_path = Path(temporary_file.name)
-            temporary_file.write(template)
-            temporary_file.flush()
-            os.fsync(temporary_file.fileno())
-        os.replace(temporary_path, TEMPLATE_PATH)
-    finally:
-        if temporary_path and temporary_path.exists():
-            temporary_path.unlink()
-
+        org_templates.save_org_template(db, org, template)
+    except org_templates.TemplateStorageError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Template could not be saved to storage. Please try again.",
+        ) from exc
     return {"status": "ok", "template_id": template_id, "template_set": True}
