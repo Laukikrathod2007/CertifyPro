@@ -10,8 +10,10 @@ services:
     plan: free
     region: singapore          # closest to India — lower latency
 
-    # Frontend is pre-built static content in app/static/.
-    buildCommand: "pip install -r requirements.txt"
+    # Install Python packages, then build the React dashboard (frontend/) into
+    # app/static, so dashboard changes go live without committing built files.
+    # Render's Python runtime includes Node.js.
+    buildCommand: "pip install -r requirements.txt && npm ci --include=dev --prefix frontend && npm run build --prefix frontend"
 
     # Migrate, then start. Bind to 0.0.0.0; Render provides $PORT.
     startCommand: "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1"
@@ -20,6 +22,10 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: "3.11.9"
+
+      # Node.js for the dashboard build (matches CI).
+      - key: NODE_VERSION
+        value: "22"
 
       - key: ENVIRONMENT
         value: production
