@@ -47,7 +47,6 @@ from .template_routes import router as template_router
 from .certificate_generator import (
     GENERATED_DIR,
     LAYOUT_PATH,
-    TEMPLATE_CONFIG_PATH,
     TEMPLATE_PATH,
     generate_certificate,
     get_certificate_storage,
@@ -666,44 +665,6 @@ def upload_template(
         raise HTTPException(status_code=400, detail="The uploaded file is not a valid supported image.") from exc
 
     return {"status": "ok", "template_set": True}
-
-@app.get("/template-config")
-def get_template_config(current_user: models.User = Depends(get_current_user)) -> Dict[str, Any]:
-    if not TEMPLATE_CONFIG_PATH.exists():
-        return {
-            "x_ratio": 0.5,
-            "y_ratio": 0.5,
-            "font_size": 32,
-            "color": "#000000",
-            "sample_name": "John Doe",
-        }
-    try:
-        data = json.loads(TEMPLATE_CONFIG_PATH.read_text(encoding="utf-8"))
-        return data
-    except Exception:
-        return {
-            "x_ratio": 0.5,
-            "y_ratio": 0.5,
-            "font_size": 32,
-            "color": "#000000",
-            "sample_name": "John Doe",
-        }
-
-
-@app.post("/template-config")
-def save_template_config(payload: Dict[str, Any], current_user: models.User = Depends(get_current_user)) -> Dict[str, Any]:
-    # Keep it simple: accept JSON dict with keys x_ratio, y_ratio, font_size, color
-    data = {
-        "x_ratio": float(payload.get("x_ratio", 0.5)),
-        "y_ratio": float(payload.get("y_ratio", 0.5)),
-        "font_size": int(payload.get("font_size", 32)),
-        "color": str(payload.get("color", "#000000")),
-        "sample_name": str(payload.get("sample_name", "Laukik Rathod")),
-    }
-    import json as _json
-
-    TEMPLATE_CONFIG_PATH.write_text(_json.dumps(data, indent=2), encoding="utf-8")
-    return {"status": "ok", "config": data}
 
 # Pydantic models for layout configuration and live preview
 class LayoutConfig(BaseModel):

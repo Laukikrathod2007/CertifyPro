@@ -91,8 +91,6 @@ flowchart LR
 | Upload custom template | `POST /upload-template` | PNG or JPEG, max 10 MB. Recommended 1920×1357. |
 | Preview active template | `GET /template-preview` | Returns the currently active template image. |
 | Delete custom template | `DELETE /template` | Removes custom template, falls back to default. |
-| Read template config | `GET /template-config` | Canvas position ratios, font size, color. |
-| Save template config | `POST /template-config` | Saves x/y ratios, font size, color, sample name. |
 
 ---
 
@@ -280,7 +278,7 @@ flowchart LR
 
 | Category | Count |
 |---|---|
-| **Total API Endpoints** | 61 |
+| **Total API Endpoints** | 59 |
 | **Database Models** | 9 (User, BootstrapClaim, Organization, Participant, SendAttempt, EmailJob, EmailQuota, IntegrationKey, IntegrationEvent) |
 | **Automated Tests** | 82 (81 passing, 1 skipped without R2 credentials) |
 | **Operation Methods** | 4 (Manual Dashboard, Google Forms Auto, Live Google Sheets URL Sync, External API) |

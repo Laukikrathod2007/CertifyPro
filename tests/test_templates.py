@@ -49,26 +49,11 @@ def test_builtin_template_invalid_use(client, auth_headers):
     assert missing_use.status_code == 404
 
 
-def test_template_config_endpoints(client, auth_headers):
-    # 1. GET template config
-    get_cfg = client.get("/template-config", headers=auth_headers)
-    assert get_cfg.status_code == 200
-    cfg = get_cfg.json()
-    assert "x_ratio" in cfg
-    assert "y_ratio" in cfg
-
-    # 2. POST template config
-    post_cfg = client.post("/template-config", json={
-        "x_ratio": 0.6,
-        "y_ratio": 0.4,
-        "font_size": 28,
-        "color": "#ff0000",
-        "sample_name": "Test Sample"
-    }, headers=auth_headers)
-    assert post_cfg.status_code == 200
-    res = post_cfg.json()
-    assert res["status"] == "ok"
-    assert res["config"]["x_ratio"] == 0.6
+def test_shared_template_config_endpoint_is_gone(client, auth_headers):
+    """The old single-dashboard /template-config wrote one file for every
+    organization; layouts are per organization via /layout instead."""
+    assert client.get("/template-config", headers=auth_headers).status_code in (404, 405)
+    assert client.post("/template-config", json={"x_ratio": 0.6}, headers=auth_headers).status_code in (404, 405)
 
 
 def test_custom_template_upload_and_delete(client, auth_headers):
