@@ -19,6 +19,10 @@ services:
     startCommand: "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1"
     healthCheckPath: /ready
 
+    # Deploy a push only after GitHub Actions (.github/workflows/ci.yml) passes,
+    # so a commit with failing tests never reaches production.
+    autoDeployTrigger: checksPass
+
     envVars:
       - key: PYTHON_VERSION
         value: "3.11.9"
