@@ -100,3 +100,25 @@ def auth_headers(client, db_session):
         token = resp.json()["access_token"]
 
     return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def make_org_user(db_session):
+    """Create a user who owns an organization and return their auth headers.
+
+    Used by tenant-isolation tests that need several independent organizers.
+    """
+    import re
+
+    from app import auth
+
+    def _make(email: str, org_name: str) -> dict:
+        user = models.User(email=email, hashed_password=auth.hash_password("Password123!"), full_name=org_name)
+        db_session.add(user)
+        db_session.flush()
+        slug = re.sub(r"[^a-z0-9]+", "-", org_name.lower()).strip("-")
+        db_session.add(models.Organization(name=org_name, slug=f"{slug}-{user.id}", owner_id=user.id))
+        db_session.commit()
+        return {"Authorization": f"Bearer {auth.create_access_token(email)}"}
+
+    return _make

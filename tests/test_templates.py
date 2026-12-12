@@ -72,6 +72,7 @@ def test_template_config_endpoints(client, auth_headers):
 
 
 def test_custom_template_upload_and_delete(client, auth_headers):
+    _ensure_org(client, auth_headers)
     img_bytes = _create_test_image_bytes()
     files = {"file": ("custom_cert.png", io.BytesIO(img_bytes), "image/png")}
 
@@ -186,3 +187,43 @@ def test_builtin_template_requires_an_organization(client, db_session):
     resp = client.post("/builtin-templates/participation_minimal/use",
                        headers={"Authorization": f"Bearer {token}"})
     assert resp.status_code == 409
+
+
+def test_one_organizations_template_does_not_affect_another(client, make_org_user, monkeypatch):
+    """Uploading or deleting a template changes only that organization, never the
+    shared default or another organization's preview."""
+    from app import main, org_templates
+
+    storage = _MemoryStorage()
+    monkeypatch.setattr(org_templates, "get_certificate_storage", lambda: storage)
+    headers_a = make_org_user("owner.a@tenant.test", "Tenant A")
+    headers_b = make_org_user("owner.b@tenant.test", "Tenant B")
+
+    def shared_state():
+        return main.TEMPLATE_PATH.read_bytes() if main.TEMPLATE_PATH.exists() else None
+
+    shared_before = shared_state()
+    preview_b_before = client.get("/template-preview", headers=headers_b)
+
+    files = {"file": ("a.png", io.BytesIO(_create_test_image_bytes()), "image/png")}
+    assert client.post("/upload-template", files=files, headers=headers_a).status_code == 200
+    assert client.get("/template-preview", headers=headers_a).status_code == 200
+
+    preview_b_after = client.get("/template-preview", headers=headers_b)
+    assert preview_b_after.status_code == preview_b_before.status_code
+    assert preview_b_after.content == preview_b_before.content
+    assert shared_state() == shared_before
+
+    assert client.delete("/template", headers=headers_a).status_code == 200
+    assert shared_state() == shared_before
+
+
+def test_upload_template_requires_an_organization(client, db_session):
+    from app import auth, models
+
+    user = models.User(email="no-org-upload@test.com", hashed_password=auth.hash_password("Password123!"))
+    db_session.add(user)
+    db_session.commit()
+    headers = {"Authorization": f"Bearer {auth.create_access_token(user.email)}"}
+    files = {"file": ("x.png", io.BytesIO(_create_test_image_bytes()), "image/png")}
+    assert client.post("/upload-template", files=files, headers=headers).status_code == 409

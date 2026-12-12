@@ -619,8 +619,7 @@ def delete_template(db: Session = Depends(get_db), current_user: models.User = D
     org = current_user.organization
     if org:
         org_templates.delete_org_template(db, org)
-    if TEMPLATE_PATH.exists():
-        TEMPLATE_PATH.unlink()
+    # The shared default background is read-only; the organization falls back to it.
     return {"status": "ok", "template_set": False}
 
 
@@ -633,6 +632,9 @@ def upload_template(
     """
     Upload a new PNG template for certificates and save it for the current organization.
     """
+    org = current_user.organization
+    if org is None:
+        raise HTTPException(status_code=409, detail="Create your organization before uploading a template.")
     if not file.filename or not file.filename.lower().endswith((".png", ".jpg", ".jpeg")):
         raise HTTPException(status_code=400, detail="Template must be a PNG or JPEG image.")
     content = file.file.read(10 * 1024 * 1024 + 1)
@@ -651,18 +653,13 @@ def upload_template(
             image.save(output, format="PNG", optimize=True)
 
         data_bytes = output.getvalue()
-        org = current_user.organization
-        if org:
-            try:
-                org_templates.save_org_template(db, org, data_bytes)
-            except org_templates.TemplateStorageError as exc:
-                raise HTTPException(
-                    status_code=503,
-                    detail="Template could not be saved to storage. Please try again.",
-                ) from exc
-
-        PROJECT_ROOT.joinpath("templates").mkdir(parents=True, exist_ok=True)
-        TEMPLATE_PATH.write_bytes(data_bytes)
+        try:
+            org_templates.save_org_template(db, org, data_bytes)
+        except org_templates.TemplateStorageError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="Template could not be saved to storage. Please try again.",
+            ) from exc
     except HTTPException:
         raise
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
