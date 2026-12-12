@@ -65,3 +65,5 @@ node_modules/
 frontend/tsconfig.tsbuildinfo
 # Per-organization template cache (the durable copy is in storage)
 templates/org_*_certificate.png
+# Local storage backend files (STORAGE_BACKEND=local)
+/storage/
