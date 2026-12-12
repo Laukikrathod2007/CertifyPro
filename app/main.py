@@ -2305,8 +2305,17 @@ def retry_failed(payload: SendEmailsRequest = None, db: Session = Depends(get_db
     total = len(failed_participants)
     sent = 0
     still_failed = 0
-
+    daily_limit = _org_daily_email_limit()
+    org_id = current_user.organization.id
+    if daily_limit and failed_participants and _org_emails_sent_today(db, org_id) >= daily_limit:
+        raise HTTPException(
+            status_code=429,
+            detail=_email_limit_message(daily_limit),
+            headers={"Retry-After": str(_seconds_until_utc_midnight())},
+        )
     for participant in failed_participants:
+        if daily_limit and _org_emails_sent_today(db, org_id) >= daily_limit:
+            break  # the rest stay failed and can be retried tomorrow
         name = participant.name
         display_name = participant.display_name or participant.name
         email = participant.email

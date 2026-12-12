@@ -117,3 +117,26 @@ def test_a_limit_of_zero_means_unlimited(client, db_session, two_orgs, monkeypat
         _attempt(db_session, _person(db_session, a["org_id"], f"Many {i}", "sent"))
     _person(db_session, a["org_id"], "Still Waiting")
     assert client.post("/send-emails", headers=a["headers"]).status_code == 200
+
+
+def test_retry_failed_respects_the_daily_limit(client, db_session, two_orgs, monkeypatch):
+    """The synchronous retry path sends email too, so it must stop at the limit."""
+    monkeypatch.setenv("ORG_DAILY_EMAIL_LIMIT", "2")
+    a = two_orgs["a"]
+    _attempt(db_session, _person(db_session, a["org_id"], "Delivered 1", "sent"))
+    failed = [_person(db_session, a["org_id"], f"Failed {i}", "failed") for i in range(3)]
+    monkeypatch.setattr(main, "generate_certificate", lambda **kw: ("certificates/x.pdf", ""))
+    monkeypatch.setattr(main, "_email_pdf_args", lambda *a, **k: {"pdf_path": "", "pdf_bytes": b"%PDF", "pdf_filename": "x.pdf"})
+    monkeypatch.setattr(main, "send_certificate_email", lambda **kw: "brevo")
+    monkeypatch.setattr(main.time, "sleep", lambda s: None)
+
+    resp = client.post("/retry-failed", headers=a["headers"])
+    assert resp.status_code == 200, resp.text
+    for person in failed:
+        db_session.refresh(person)
+    statuses = [p.status for p in failed]
+    assert statuses.count("sent") == 1            # 1 already delivered today + 1 = the limit of 2
+    assert statuses.count("failed") == 2          # the rest wait for tomorrow
+    # At the limit, a further retry is refused outright.
+    again = client.post("/retry-failed", headers=a["headers"])
+    assert again.status_code == 429 and int(again.headers["Retry-After"]) > 0
