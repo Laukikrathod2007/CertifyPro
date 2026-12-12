@@ -137,3 +137,36 @@ def test_generate_pending_uses_the_organization_design(client, auth_headers, db_
     assert call["layout"]["color"] == "#123456"
     assert call["template_path"] == org_template
     assert call["attributes"] == {"course": "Python"}
+
+
+def test_delete_all_participants_removes_stored_pdfs(client, auth_headers, db_session, monkeypatch):
+    """Deleting all participants also deletes their PDFs from durable storage."""
+    import uuid
+
+    from app import main, models
+
+    class Store:
+        def __init__(self):
+            self.files = {"certificates/a.pdf": b"a", "certificates/keep.pdf": b"k"}
+
+        def delete_file(self, key):
+            if key not in self.files:
+                raise FileNotFoundError(key)
+            del self.files[key]
+
+    store = Store()
+    monkeypatch.setattr(main, "get_certificate_storage", lambda: store)
+    user = db_session.query(models.User).filter(models.User.email == "admin@test.com").first()
+    org_id = user.organization.id if user.organization else None
+    db_session.add_all([
+        models.Participant(name="Stored A", email="stored.a@test.com", status="sent",
+                           verify_token=str(uuid.uuid4()), org_id=org_id, storage_key="certificates/a.pdf"),
+        models.Participant(name="Stored Gone", email="stored.gone@test.com", status="sent",
+                           verify_token=str(uuid.uuid4()), org_id=org_id, storage_key="certificates/missing.pdf"),
+    ])
+    db_session.commit()
+
+    resp = client.delete("/participants", headers=auth_headers)
+    assert resp.status_code == 200, resp.text
+    # Its own PDF is gone, an already-missing one is ignored, unrelated files stay.
+    assert store.files == {"certificates/keep.pdf": b"k"}

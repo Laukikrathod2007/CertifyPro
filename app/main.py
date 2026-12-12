@@ -2651,6 +2651,7 @@ def delete_participants(db: Session = Depends(get_db), current_user: models.User
     participants = _participant_query(db, current_user).all()
     participant_ids = [participant.id for participant in participants]
     filenames = {participant.certificate_file for participant in participants if participant.certificate_file}
+    storage_keys = {participant.storage_key for participant in participants if participant.storage_key}
     if participant_ids:
         db.query(models.SendAttempt).filter(
             models.SendAttempt.participant_id.in_(participant_ids)
@@ -2672,6 +2673,16 @@ def delete_participants(db: Session = Depends(get_db), current_user: models.User
             path = GENERATED_DIR / os.path.basename(filename)
             if path.is_file():
                 path.unlink()
+    # The durable copies hold recipients' names; remove them too.
+    if storage_keys:
+        storage = get_certificate_storage()
+        for key in storage_keys:
+            try:
+                storage.delete_file(key)
+            except FileNotFoundError:
+                pass
+            except Exception:
+                logger.exception("Could not delete stored certificate %s", key)
     return {"status": "ok", "message": "All database records and PDF files cleared."}
 
 @app.post("/reset-status")
