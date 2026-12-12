@@ -1774,7 +1774,10 @@ def api_health() -> Dict[str, Any]:
     """Liveness probe: the application process can answer HTTP requests."""
     sender_email = os.getenv("SENDER_EMAIL")
     app_password = os.getenv("APP_PASSWORD")
-    credentials_ok = bool(sender_email and app_password)
+    # Ready when there is a sender address and any way to send: an API provider
+    # (Brevo/Resend, as on Render) or Gmail SMTP.
+    api_provider = bool(os.getenv("BREVO_API_KEY") or os.getenv("RESEND_API_KEY"))
+    credentials_ok = bool(sender_email and (app_password or api_provider))
     template_set = TEMPLATE_PATH.exists()
     return {
         "status": "ok",

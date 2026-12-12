@@ -71,3 +71,22 @@ def test_protected_routes_require_auth(client):
         else:
             resp = client.post(endpoint)
         assert resp.status_code == 401
+
+
+import pytest as _pytest
+
+
+@_pytest.mark.parametrize("env,expected", [
+    ({"SENDER_EMAIL": "a@example.com", "BREVO_API_KEY": "k"}, True),     # Brevo only, as on Render
+    ({"SENDER_EMAIL": "a@example.com", "RESEND_API_KEY": "k"}, True),
+    ({"SENDER_EMAIL": "a@example.com", "APP_PASSWORD": "p"}, True),      # Gmail SMTP
+    ({"SENDER_EMAIL": "a@example.com"}, False),                          # no way to send
+    ({"BREVO_API_KEY": "k"}, False),                                     # no sender address
+    ({}, False),
+])
+def test_health_reports_email_ready_for_any_configured_provider(client, monkeypatch, env, expected):
+    for name in ("SENDER_EMAIL", "APP_PASSWORD", "BREVO_API_KEY", "RESEND_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    assert client.get("/health").json()["credentials_ok"] is expected
