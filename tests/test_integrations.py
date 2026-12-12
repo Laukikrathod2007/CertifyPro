@@ -414,3 +414,45 @@ def test_batch_api_is_rate_limited_and_checks_the_owner(client, org_auth_headers
     finally:
         owner.is_active = True
         db_session.commit()
+
+
+def test_email_job_attaches_the_pdf_when_there_is_no_local_file(client, org_auth_headers, db_session, monkeypatch):
+    """On Render the storage backend is R2, so generate_certificate returns no local
+    path. The email job must then attach the PDF it reads back from storage."""
+    from app import main, models
+
+    user = db_session.query(models.User).filter(models.User.email == "admin@test.com").first()
+    org_id = user.organization.id
+    participant = models.Participant(
+        name="R2 Person", email="r2.person@example.com", status="pending",
+        verify_token=str(uuid.uuid4()), org_id=org_id,
+    )
+    db_session.add(participant)
+    db_session.commit()
+    job_id = str(uuid.uuid4())
+    db_session.add(models.EmailJob(
+        id=job_id, owner_id=user.id, org_id=org_id, status="queued", total=1,
+        target_participant_ids=f"[{participant.id}]",
+    ))
+    db_session.commit()
+    pid = participant.id
+
+    pdf = b"%PDF-1.4 stored in r2"
+
+    class Store:
+        def get_file(self, key):
+            assert key == "certificates/r2-person.pdf"
+            return pdf
+
+    monkeypatch.setattr(main, "generate_certificate", lambda **kw: ("certificates/r2-person.pdf", ""))
+    monkeypatch.setattr(main, "get_certificate_storage", lambda: Store())
+    monkeypatch.setattr(main, "SessionLocal", lambda: db_session)
+    monkeypatch.setattr(main.time, "sleep", lambda s: None)
+    sent = []
+    monkeypatch.setattr(main, "send_certificate_email", lambda **kw: sent.append(kw))
+
+    main._run_email_job(job_id, subject="Hi", message_body="Body", org_id=org_id)
+
+    assert len(sent) == 1, db_session.query(models.Participant).get(pid).error_message
+    assert sent[0]["pdf_bytes"] == pdf
+    assert sent[0]["pdf_filename"].endswith(".pdf")

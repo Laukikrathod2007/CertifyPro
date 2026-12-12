@@ -143,6 +143,21 @@ def require_organization(current_user: models.User = Depends(get_current_user)) 
     return current_user
 
 
+def _email_pdf_args(storage_key: str, legacy_path: str) -> Dict[str, Any]:
+    """How to hand a certificate PDF to the email sender.
+
+    With local storage the PDF is a file on disk. With R2 (Render) generate_certificate
+    returns no local path, so read the PDF back from storage and pass its bytes.
+    """
+    if legacy_path and Path(legacy_path).is_file():
+        return {"pdf_path": legacy_path}
+    return {
+        "pdf_path": "",
+        "pdf_bytes": get_certificate_storage().get_file(storage_key),
+        "pdf_filename": Path(storage_key).name,
+    }
+
+
 def _participant_query(db: Session, user: models.User):
     """Return only records belonging to this user's organization."""
     query = db.query(models.Participant)
@@ -2177,7 +2192,7 @@ def retry_failed(payload: SendEmailsRequest = None, db: Session = Depends(get_db
             send_certificate_email(
                 display_name=display_name,
                 recipient_email=email,
-                pdf_path=legacy_path,  # email_service still expects file path
+                **_email_pdf_args(storage_key, legacy_path),
                 certificate_name=name,
                 subject=payload.subject if payload else None,
                 message_body=payload.message_body if payload else None,
@@ -2400,7 +2415,7 @@ def _run_email_job(job_id: str, subject: Optional[str], message_body: Optional[s
                     send_certificate_email(
                         display_name=display_name,
                         recipient_email=email,
-                        pdf_path=legacy_path,
+                        **_email_pdf_args(storage_key, legacy_path),
                         certificate_name=name,
                         subject=subject,
                         message_body=message_body,
@@ -2421,7 +2436,7 @@ def _run_email_job(job_id: str, subject: Optional[str], message_body: Optional[s
                             send_certificate_email(
                                 display_name=f"{display_name} (Backup Delivery)",
                                 recipient_email=backup,
-                                pdf_path=legacy_path,
+                                **_email_pdf_args(storage_key, legacy_path),
                                 certificate_name=name,
                                 subject=backup_sub,
                                 message_body=backup_body,
