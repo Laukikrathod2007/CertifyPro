@@ -143,6 +143,17 @@ def require_organization(current_user: models.User = Depends(get_current_user)) 
     return current_user
 
 
+def _participant_attributes(participant: models.Participant) -> Optional[Dict[str, Any]]:
+    """The participant's custom certificate fields, or None."""
+    if not participant.attributes_json:
+        return None
+    try:
+        data = json.loads(participant.attributes_json)
+    except (TypeError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
 def _email_pdf_args(storage_key: str, legacy_path: str) -> Dict[str, Any]:
     """How to hand a certificate PDF to the email sender.
 
@@ -1425,6 +1436,7 @@ def post_layout(payload: Dict[str, Any], db: Session = Depends(get_db), current_
                     verify_token=p.verify_token,
                     layout=effective_layout,
                     template_path=effective_tpl,
+                    attributes=_participant_attributes(p),
                     org_id=p.org_id,
                 )
                 p.storage_key = storage_key
@@ -2195,6 +2207,7 @@ def retry_failed(payload: SendEmailsRequest = None, db: Session = Depends(get_db
                 verify_token=participant.verify_token,
                 layout=get_effective_layout(participant.organization),
                 template_path=get_effective_template_path(participant.organization),
+                attributes=_participant_attributes(participant),
                 org_id=participant.org_id,
             )
             

@@ -240,3 +240,26 @@ def test_participants_are_issued_into_their_organization_folder(client, org_auth
     client.post("/generate-pending", headers=org_auth_headers)
     person = db_session.query(models.Participant).filter_by(email="folder.person@example.com").one()
     assert person.storage_key.startswith(f"certificates/org_{person.org_id}/")
+
+
+def test_regenerating_certificates_keeps_custom_fields(client, org_auth_headers, db_session, monkeypatch):
+    """Saving a layout regenerates every PDF; each person's custom fields must survive."""
+    import json
+    import uuid
+
+    from app import main, models
+
+    user = db_session.query(models.User).filter(models.User.email == "admin@test.com").first()
+    org_id = user.organization.id
+    db_session.add(models.Participant(
+        name="Custom Fields", email="custom.fields@example.com", status="sent",
+        verify_token=str(uuid.uuid4()), org_id=org_id, attributes_json=json.dumps({"course": "Python"}),
+    ))
+    db_session.commit()
+    calls = []
+    monkeypatch.setattr(main, "generate_certificate", lambda **kw: (calls.append(kw) or ("certificates/x.pdf", "")))
+
+    resp = client.post("/layout", json={"name_x": 0.4, "name_y": 0.5}, headers=org_auth_headers)
+    assert resp.status_code == 200, resp.text
+    call = next(c for c in calls if c["email"] == "custom.fields@example.com")
+    assert call["attributes"] == {"course": "Python"}
