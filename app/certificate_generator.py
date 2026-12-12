@@ -125,10 +125,16 @@ def load_layout() -> dict:
     return merged
 
 
-def save_layout(layout: dict) -> dict:
-    """Save complete layout to layout.json and return saved data."""
+def merge_layout(layout: dict) -> dict:
+    """Complete a (partial) layout with the defaults, without saving anything."""
     data = {**_default_layout(), **layout}
     data["version"] = 2
+    return data
+
+
+def save_layout(layout: dict) -> dict:
+    """Save complete layout to the shared layout.json (admin/scripts only)."""
+    data = merge_layout(layout)
     LAYOUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     LAYOUT_PATH.write_text(json.dumps(data, indent=4), encoding="utf-8")
     return data

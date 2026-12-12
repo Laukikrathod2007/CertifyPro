@@ -119,3 +119,36 @@ def test_organization_slug_uniqueness_conflict(client, auth_headers, db_session)
     }, headers=auth_headers)
     assert conflict_put.status_code == 400
     assert "Slug already taken" in conflict_put.json()["detail"]
+
+
+def test_layouts_are_separate_per_organization(client, make_org_user):
+    """Saving a layout changes only that organization; the shared layout.json
+    default and other organizations are untouched."""
+    from app import certificate_generator
+
+    def shared_file():
+        path = certificate_generator.LAYOUT_PATH
+        return path.read_bytes() if path.exists() else None
+
+    headers_a = make_org_user("layout.a@tenant.test", "Layout A")
+    headers_b = make_org_user("layout.b@tenant.test", "Layout B")
+    shared_before = shared_file()
+    layout_b_before = client.get("/layout", headers=headers_b).json()
+
+    resp = client.post("/layout", json={"name_x": 0.31, "name_y": 0.62, "color": "#ab12cd"}, headers=headers_a)
+    assert resp.status_code == 200, resp.text
+
+    layout_a = client.get("/layout", headers=headers_a).json()
+    assert (layout_a["name_x"], layout_a["name_y"], layout_a["color"]) == (0.31, 0.62, "#ab12cd")
+    assert client.get("/layout", headers=headers_b).json() == layout_b_before
+    assert shared_file() == shared_before
+
+
+def test_saving_a_layout_requires_an_organization(client, db_session):
+    from app import auth, models
+
+    user = models.User(email="no-org-layout@test.com", hashed_password=auth.hash_password("Password123!"))
+    db_session.add(user)
+    db_session.commit()
+    headers = {"Authorization": f"Bearer {auth.create_access_token(user.email)}"}
+    assert client.post("/layout", json={"name_x": 0.5}, headers=headers).status_code == 409

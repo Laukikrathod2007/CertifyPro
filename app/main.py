@@ -53,7 +53,7 @@ from .certificate_generator import (
     get_certificate_storage,
     load_layout,
     render_certificate_pdf_bytes,
-    save_layout,
+    merge_layout,
 )
 from .storage import get_storage
 from .database import DATA_DIR, PROJECT_ROOT, SessionLocal, engine, get_db, init_db  # type: ignore[attr-defined]
@@ -1400,9 +1400,13 @@ def get_layout(current_user: models.User = Depends(get_current_user)) -> Dict[st
 
 @app.post("/layout")
 def post_layout(payload: Dict[str, Any], db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)) -> Dict[str, Any]:
+    org = current_user.organization
+    if org is None:
+        raise HTTPException(status_code=409, detail="Create your organization before saving a layout.")
+    current_layout = get_effective_layout(org)
     for key, low, high in (("name_x", 0, 1), ("name_y", 0, 1), ("font_size", 0.005, 0.2), ("max_width", 0.05, 1)):
         try:
-            value = float(payload.get(key, load_layout().get(key)))
+            value = float(payload.get(key, current_layout.get(key)))
         except (TypeError, ValueError):
             raise HTTPException(status_code=400, detail=f"Invalid layout value: {key}")
         if not low <= value <= high:
@@ -1410,13 +1414,11 @@ def post_layout(payload: Dict[str, Any], db: Session = Depends(get_db), current_
     color = str(payload.get("color", "#000000"))
     if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
         raise HTTPException(status_code=400, detail="Layout color must be a six-digit hex color")
-    saved = save_layout(payload)
-
-    org = current_user.organization
-    if org:
-        org.custom_layout = json.dumps(saved)
-        db.add(org)
-        db.commit()
+    # Stored on the organization only; the shared layout.json default is never rewritten.
+    saved = merge_layout(payload)
+    org.custom_layout = json.dumps(saved)
+    db.add(org)
+    db.commit()
 
     # Regenerate all existing participants with the new layout
     participants = _participant_query(db, current_user).all()
