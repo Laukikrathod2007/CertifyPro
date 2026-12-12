@@ -111,6 +111,16 @@ def org_auth_headers(client, auth_headers):
     return auth_headers
 
 
+@pytest.fixture(autouse=True)
+def _fresh_rate_limits():
+    """Rate-limit counters are process-wide; start every test with empty ones."""
+    from app import ratelimit
+
+    ratelimit.reset_all()
+    yield
+    ratelimit.reset_all()
+
+
 @pytest.fixture
 def make_org_user(db_session):
     """Create a user who owns an organization and return their auth headers.

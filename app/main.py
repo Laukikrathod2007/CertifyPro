@@ -38,7 +38,7 @@ from PIL import Image, UnidentifiedImageError
 # Load project configuration before importing modules that read environment settings.
 load_dotenv(dotenv_path=Path(__file__).resolve().parent.parent / ".env")
 
-from . import models, org_templates
+from . import models, org_templates, ratelimit
 from .auth import (
     hash_password,
     verify_password,
@@ -298,7 +298,7 @@ class LoginRequest(BaseModel):
 
 
 @app.post("/auth/register")
-def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> Dict[str, Any]:
+def register(payload: RegisterRequest, request: Request, db: Session = Depends(get_db)) -> Dict[str, Any]:
     """
     Register the first admin user.
 
@@ -310,6 +310,10 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> Dict[st
     Password requirements: minimum 8 characters.
     Stored as bcrypt hash — the plain password never touches the database.
     """
+    # Every attempt counts, right deployment code or not, so the code cannot be guessed.
+    register_ip = ratelimit.client_ip(request)
+    ratelimit.enforce((ratelimit.REGISTER_BY_IP, register_ip))
+    ratelimit.REGISTER_BY_IP.record(register_ip)
     if os.getenv("ENVIRONMENT", "").lower() == "production" or os.getenv("RENDER"):
         expected_token = os.getenv("BOOTSTRAP_ADMIN_TOKEN", "")
         supplied_token = payload.bootstrap_token or ""
@@ -366,7 +370,7 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> Dict[st
 
 
 @app.post("/auth/login")
-def login(payload: LoginRequest, db: Session = Depends(get_db)) -> Dict[str, Any]:
+def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)) -> Dict[str, Any]:
     """
     Login with email + password. Returns a JWT access token.
 
@@ -379,7 +383,13 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> Dict[str, Any
     is simpler and sufficient.
     """
     email = payload.email.strip().lower()
+    ip = ratelimit.client_ip(request)
+    # Failed attempts are counted per account and per address, unknown emails
+    # included, so the limit reveals nothing about which accounts exist.
+    ratelimit.enforce((ratelimit.LOGIN_BY_ACCOUNT, email), (ratelimit.LOGIN_BY_IP, ip))
     if len(payload.password.encode("utf-8")) > 72:
+        ratelimit.LOGIN_BY_ACCOUNT.record(email)
+        ratelimit.LOGIN_BY_IP.record(ip)
         raise HTTPException(status_code=401, detail="Invalid email or password.")
     user = db.query(models.User).filter(models.User.email == email).first()
 
@@ -387,10 +397,13 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> Dict[str, Any
     # If we said "email not found" vs "wrong password", attackers could
     # confirm which emails have accounts.
     if not user or not verify_password(payload.password, user.hashed_password):
+        ratelimit.LOGIN_BY_ACCOUNT.record(email)
+        ratelimit.LOGIN_BY_IP.record(ip)
         raise HTTPException(
             status_code=401,
             detail="Invalid email or password."
         )
+    ratelimit.LOGIN_BY_ACCOUNT.clear(email)
 
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Account is disabled.")
