@@ -290,6 +290,7 @@ class RegisterRequest(BaseModel):
     password: str = Field(min_length=8, max_length=72)
     full_name: Optional[str] = Field(default=None, max_length=255)
     bootstrap_token: Optional[str] = Field(default=None, max_length=256)
+    invite_code: Optional[str] = Field(default=None, max_length=128)
 
 
 class LoginRequest(BaseModel):
@@ -297,16 +298,39 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=72)
 
 
+def _signup_mode() -> str:
+    """Who may create an account once the first admin exists: open, invite or closed."""
+    if os.getenv("SIGNUP_OPEN", "").strip().lower() in {"1", "true", "yes"}:
+        return "open"
+    if _invite_codes():
+        return "invite"
+    return "closed"
+
+
+def _invite_codes() -> List[str]:
+    return [code.strip() for code in os.getenv("SIGNUP_INVITE_CODES", "").split(",") if code.strip()]
+
+
+def _valid_invite_code(supplied: Optional[str]) -> bool:
+    supplied = (supplied or "").strip()
+    if not supplied:
+        return False
+    matched = False
+    for code in _invite_codes():          # compare against every code: no early exit
+        if hmac.compare_digest(supplied.encode("utf-8"), code.encode("utf-8")):
+            matched = True
+    return matched
+
+
 @app.post("/auth/register")
 def register(payload: RegisterRequest, request: Request, db: Session = Depends(get_db)) -> Dict[str, Any]:
     """
-    Register the first admin user.
+    Create an account.
 
-    Why allow only one user for now:
-    Multi-user with roles is Milestone 3 (team collaboration).
-    For the current single-org deployment, one admin is sufficient.
-    We still enforce this at the API level — call it once, then it's locked.
-
+    The first account is the deployment's admin: in production it needs
+    BOOTSTRAP_ADMIN_TOKEN. After that, an account needs a valid invite code
+    (SIGNUP_INVITE_CODES), or anyone may sign up if SIGNUP_OPEN=true; with
+    neither set, signup stays closed.
     Password requirements: minimum 8 characters.
     Stored as bcrypt hash — the plain password never touches the database.
     """
@@ -314,21 +338,19 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
     register_ip = ratelimit.client_ip(request)
     ratelimit.enforce((ratelimit.REGISTER_BY_IP, register_ip))
     ratelimit.REGISTER_BY_IP.record(register_ip)
-    if os.getenv("ENVIRONMENT", "").lower() == "production" or os.getenv("RENDER"):
-        expected_token = os.getenv("BOOTSTRAP_ADMIN_TOKEN", "")
-        supplied_token = payload.bootstrap_token or ""
-        if not expected_token or not hmac.compare_digest(supplied_token, expected_token):
-            raise HTTPException(status_code=403, detail="Initial account setup is not authorized.")
-
-    # A unique database claim serializes the first-registration race even when
-    # requests land on separate processes. Existing installations are guarded
-    # by the user check; the claim is created atomically with the first user.
-    if db.query(models.User.id).first():
-        raise HTTPException(
-            status_code=400,
-            detail="An admin account already exists. Use /auth/login to sign in."
-        )
-
+    first_user = db.query(models.User.id).first() is None
+    if first_user:
+        if os.getenv("ENVIRONMENT", "").lower() == "production" or os.getenv("RENDER"):
+            expected_token = os.getenv("BOOTSTRAP_ADMIN_TOKEN", "")
+            supplied_token = payload.bootstrap_token or ""
+            if not expected_token or not hmac.compare_digest(supplied_token, expected_token):
+                raise HTTPException(status_code=403, detail="Initial account setup is not authorized.")
+    else:
+        mode = _signup_mode()
+        if mode == "closed":
+            raise HTTPException(status_code=403, detail="Signups are closed. Ask the owner for an invite.")
+        if mode == "invite" and not _valid_invite_code(payload.invite_code):
+            raise HTTPException(status_code=403, detail="A valid invite code is required to sign up.")
     if len(payload.password.encode("utf-8")) > 72:
         raise HTTPException(status_code=400, detail="Password must be at most 72 UTF-8 bytes.")
     if len(payload.password) < 8:
@@ -348,15 +370,23 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
         is_active=True,
     )
     try:
-        db.add(models.BootstrapClaim(id=1))
-        db.flush()
+        if first_user:
+            # A unique database claim serializes the first-registration race even
+            # when requests land on separate processes.
+            db.add(models.BootstrapClaim(id=1))
+            db.flush()
         db.add(user)
         db.commit()
     except IntegrityError as exc:
         db.rollback()
+        if first_user and db.query(models.User.id).first() is not None:
+            raise HTTPException(
+                status_code=400,
+                detail="Initial administrator setup has already been completed. Use /auth/login to sign in.",
+            ) from exc
         raise HTTPException(
             status_code=400,
-            detail="Initial administrator setup has already been completed. Use /auth/login to sign in.",
+            detail="An account with this email already exists. Sign in instead.",
         ) from exc
     db.refresh(user)
 
@@ -433,7 +463,11 @@ def setup_required(db: Session = Depends(get_db)) -> Dict[str, Any]:
     Frontend calls this on load — shows register form if True.
     """
     has_user = db.query(models.User).first() is not None
-    return {"setup_required": not has_user}
+    return {
+        "setup_required": not has_user,
+        # first_admin: no account yet; otherwise open / invite / closed.
+        "signup": _signup_mode() if has_user else "first_admin",
+    }
 
 
 # ── Organization Routes ────────────────────────────────────────
