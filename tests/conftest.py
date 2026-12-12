@@ -103,6 +103,15 @@ def auth_headers(client, db_session):
 
 
 @pytest.fixture
+def org_auth_headers(client, auth_headers):
+    """The shared test admin, with an organization (every real organizer has one)."""
+    if client.get("/organizations/me", headers=auth_headers).json()["organization"] is None:
+        resp = client.post("/organizations", json={"name": "Test Organization"}, headers=auth_headers)
+        assert resp.status_code == 200, resp.text
+    return auth_headers
+
+
+@pytest.fixture
 def make_org_user(db_session):
     """Create a user who owns an organization and return their auth headers.
 

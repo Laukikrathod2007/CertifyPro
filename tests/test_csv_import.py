@@ -2,7 +2,8 @@ import io
 import pytest
 
 
-def test_preview_import(client, auth_headers):
+def test_preview_import(client, org_auth_headers):
+    auth_headers = org_auth_headers
     csv_content = b"Name,Email\nJohn Doe,john@test.com\nJane Smith,jane@test.com\n"
     files = {"file": ("test.csv", io.BytesIO(csv_content), "text/csv")}
 
@@ -15,7 +16,8 @@ def test_preview_import(client, auth_headers):
     assert len(data["sample_rows"]) == 2
 
 
-def test_generate_certificates_csv_upload(client, auth_headers):
+def test_generate_certificates_csv_upload(client, org_auth_headers):
+    auth_headers = org_auth_headers
     csv_content = b"Name,Email\nAlice Walker,alice@test.com\nBob Vance,bob@test.com\n"
     files = {"file": ("participants.csv", io.BytesIO(csv_content), "text/csv")}
 

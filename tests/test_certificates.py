@@ -4,14 +4,16 @@ import pytest
 from app import models
 
 
-def test_preview_certificate(client, auth_headers):
+def test_preview_certificate(client, org_auth_headers):
+    auth_headers = org_auth_headers
     resp = client.get("/preview?name=Test%20User", headers=auth_headers)
     assert resp.status_code == 200
     assert resp.headers["content-type"] == "application/pdf"
     assert len(resp.content) > 1000
 
 
-def test_verify_and_claim_certificate(client, db_session, auth_headers):
+def test_verify_and_claim_certificate(client, db_session, org_auth_headers):
+    auth_headers = org_auth_headers
     token = str(uuid.uuid4())
     participant = models.Participant(
         name="Laukik Rathod",
@@ -100,7 +102,8 @@ def test_headless_json_verification_api(client, db_session):
     assert missing_resp.status_code == 404
 
 
-def test_generate_pending_uses_the_organization_design(client, auth_headers, db_session, monkeypatch):
+def test_generate_pending_uses_the_organization_design(client, org_auth_headers, db_session, monkeypatch):
+    auth_headers = org_auth_headers
     """Generate-pending must render with the organization's layout and template,
     not the shared defaults."""
     import json
@@ -139,7 +142,8 @@ def test_generate_pending_uses_the_organization_design(client, auth_headers, db_
     assert call["attributes"] == {"course": "Python"}
 
 
-def test_delete_all_participants_removes_stored_pdfs(client, auth_headers, db_session, monkeypatch):
+def test_delete_all_participants_removes_stored_pdfs(client, org_auth_headers, db_session, monkeypatch):
+    auth_headers = org_auth_headers
     """Deleting all participants also deletes their PDFs from durable storage."""
     import uuid
 

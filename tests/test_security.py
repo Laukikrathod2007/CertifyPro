@@ -20,7 +20,8 @@ def test_security_headers_present(client):
     assert "default-src 'self'" in resp.headers.get("Content-Security-Policy", "")
 
 
-def test_path_traversal_guards(client, auth_headers):
+def test_path_traversal_guards(client, org_auth_headers):
+    auth_headers = org_auth_headers
     # Attempting to read outside generated directory via /generated/{filename}
     bad_paths = [
         "../app/main.py",

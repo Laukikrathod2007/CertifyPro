@@ -2,7 +2,8 @@ import pytest
 import uuid
 
 
-def test_integration_keys_and_event_issuing(client, auth_headers):
+def test_integration_keys_and_event_issuing(client, org_auth_headers):
+    auth_headers = org_auth_headers
     # 1. Create an integration key
     create_resp = client.post("/api/v1/integration-keys", json={
         "name": "Google Forms Zapier Key"
@@ -83,18 +84,21 @@ def test_integration_unauthorized_and_invalid_keys(client):
     assert bad_key_resp.status_code == 401
 
 
-def test_delete_nonexistent_integration_key(client, auth_headers):
+def test_delete_nonexistent_integration_key(client, org_auth_headers):
+    auth_headers = org_auth_headers
     del_resp = client.delete("/api/v1/integration-keys/999999", headers=auth_headers)
     assert del_resp.status_code == 404
 
 
-def test_google_forms_script_asset(client, auth_headers):
+def test_google_forms_script_asset(client, org_auth_headers):
+    auth_headers = org_auth_headers
     resp = client.get("/integration-assets/google-forms.gs", headers=auth_headers)
     assert resp.status_code == 200
     assert "function" in resp.text
 
 
-def test_batch_credentials_issuing(client, auth_headers):
+def test_batch_credentials_issuing(client, org_auth_headers):
+    auth_headers = org_auth_headers
     # 1. Create an API key
     key_resp = client.post("/api/v1/integration-keys", json={"name": "Batch Automation Key"}, headers=auth_headers)
     assert key_resp.status_code == 200
@@ -120,7 +124,8 @@ def test_batch_credentials_issuing(client, auth_headers):
     assert data["summary"]["generated"] == 2
 
 
-def test_google_sheets_preview_and_sync(client, auth_headers, monkeypatch):
+def test_google_sheets_preview_and_sync(client, org_auth_headers, monkeypatch):
+    auth_headers = org_auth_headers
     mock_csv_content = b"Name,Email,Event\nSheet User 1,sheet1@test.com,Web3 Summit\nSheet User 2,sheet2@test.com,Web3 Summit\n"
 
     from app import main
@@ -159,7 +164,8 @@ def test_google_sheets_preview_and_sync(client, auth_headers, monkeypatch):
     assert sync_dup.json()["summary"]["duplicates_skipped"] == 2
 
 
-def test_google_sheets_sync_keeps_extra_columns(client, auth_headers, db_session, monkeypatch):
+def test_google_sheets_sync_keeps_extra_columns(client, org_auth_headers, db_session, monkeypatch):
+    auth_headers = org_auth_headers
     """Columns beyond name/email/event become custom fields instead of crashing the sync."""
     import json
 
@@ -183,7 +189,8 @@ def test_google_sheets_sync_keeps_extra_columns(client, auth_headers, db_session
     assert json.loads(second.attributes_json) == {"team": "Red"}
 
 
-def test_batch_offline_issuance_and_claim(client, auth_headers, db_session):
+def test_batch_offline_issuance_and_claim(client, org_auth_headers, db_session):
+    auth_headers = org_auth_headers
     from app import models
     # 1. Create an API key
     key_resp = client.post("/api/v1/integration-keys", json={"name": "Offline Issuing Key"}, headers=auth_headers)
@@ -231,7 +238,8 @@ def test_batch_offline_issuance_and_claim(client, auth_headers, db_session):
         assert down_resp.headers["content-type"] == "application/pdf"
 
 
-def test_email_failover_to_backup_email(client, auth_headers, db_session, monkeypatch):
+def test_email_failover_to_backup_email(client, org_auth_headers, db_session, monkeypatch):
+    auth_headers = org_auth_headers
     from app import main, models
 
     # 1. Setup a participant with primary and backup email
@@ -290,7 +298,8 @@ def test_email_failover_to_backup_email(client, auth_headers, db_session, monkey
     assert "teamlead@company.com" in sent_emails
 
 
-def test_multi_field_document_generation(client, auth_headers, db_session):
+def test_multi_field_document_generation(client, org_auth_headers, db_session):
+    auth_headers = org_auth_headers
     from app import models
     # 1. Create an API key
     key_resp = client.post("/api/v1/integration-keys", json={"name": "Multi Field Key"}, headers=auth_headers)
@@ -341,7 +350,8 @@ def test_multi_field_document_generation(client, auth_headers, db_session):
 
 
 
-def test_delete_all_participants_removes_api_event_receipts(client, auth_headers, db_session):
+def test_delete_all_participants_removes_api_event_receipts(client, org_auth_headers, db_session):
+    auth_headers = org_auth_headers
     """Participants issued through the API have IntegrationEvent receipts with a
     NOT NULL foreign key; deleting all participants must remove those first."""
     import hashlib
@@ -374,7 +384,8 @@ def test_delete_all_participants_removes_api_event_receipts(client, auth_headers
     assert db_session.query(models.Participant).filter_by(email="api.person@test.com").count() == 0
 
 
-def test_batch_api_is_rate_limited_and_checks_the_owner(client, auth_headers, db_session):
+def test_batch_api_is_rate_limited_and_checks_the_owner(client, org_auth_headers, db_session):
+    auth_headers = org_auth_headers
     """The batch endpoint uses the same key authentication as the single API:
     the per-minute limit applies and a disabled owner's key stops working."""
     from datetime import datetime

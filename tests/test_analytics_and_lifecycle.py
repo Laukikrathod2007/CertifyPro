@@ -4,7 +4,13 @@ import pytest
 from app import models
 
 
-def test_participant_lifecycle_and_tracking(client, auth_headers, db_session):
+def _org_id(db_session):
+    user = db_session.query(models.User).filter(models.User.email == "admin@test.com").first()
+    return user.organization.id
+
+
+def test_participant_lifecycle_and_tracking(client, org_auth_headers, db_session):
+    auth_headers = org_auth_headers
     token = str(uuid.uuid4())
     participant = models.Participant(
         name="Lifecycle User",
@@ -14,6 +20,7 @@ def test_participant_lifecycle_and_tracking(client, auth_headers, db_session):
         verify_token=token,
         event_name="AI Workshop",
         created_at=datetime.utcnow(),
+        org_id=_org_id(db_session),
     )
     db_session.add(participant)
     db_session.commit()
@@ -67,20 +74,23 @@ def test_tracking_nonexistent_token_returns_pixel(client):
     assert len(track_resp.content) == 67
 
 
-def test_lifecycle_nonexistent_participant_returns_404(client, auth_headers):
+def test_lifecycle_nonexistent_participant_returns_404(client, org_auth_headers):
+    auth_headers = org_auth_headers
     fake_id = 999999
     assert client.post(f"/participants/{fake_id}/revoke", headers=auth_headers).status_code == 404
     assert client.post(f"/participants/{fake_id}/restore", headers=auth_headers).status_code == 404
     assert client.post(f"/participants/{fake_id}/expiry", json={"expires_at": "2030-01-01"}, headers=auth_headers).status_code == 404
 
 
-def test_reset_status_endpoint(client, auth_headers, db_session):
+def test_reset_status_endpoint(client, org_auth_headers, db_session):
+    auth_headers = org_auth_headers
     p = models.Participant(
         name="Reset Test",
         display_name="Reset Test",
         email="reset@test.com",
         status="sent",
-        created_at=datetime.utcnow()
+        created_at=datetime.utcnow(),
+        org_id=_org_id(db_session),
     )
     db_session.add(p)
     db_session.commit()
