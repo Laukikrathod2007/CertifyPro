@@ -16,7 +16,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from html import escape as html_escape
 from typing import Any, Dict, List, Optional
-from urllib.parse import quote as urllib_quote
+import urllib.error
+import urllib.request
+from urllib.parse import quote as urllib_quote, urlparse
 from pydantic import BaseModel, Field
 
 from dotenv import load_dotenv
@@ -785,8 +787,15 @@ def _extract_google_sheet_csv_url(sheet_url: str) -> str:
         gid = gid_match.group(1) if gid_match else "0"
         return f"https://docs.google.com/spreadsheets/d/{sheet_id}/export?format=csv&gid={gid}"
 
-    # 3. Direct CSV export URL already formatted
+    # 3. Direct CSV export URL already formatted. It must be a Google Sheets address:
+    # the server fetches it, so any other host would let a user probe internal services.
     if url.startswith("http://") or url.startswith("https://"):
+        parsed = urlparse(url)
+        if parsed.scheme != "https" or parsed.hostname != "docs.google.com" or parsed.port not in (None, 443):
+            raise HTTPException(
+                status_code=400,
+                detail="Only Google Sheets links (https://docs.google.com/...) can be imported."
+            )
         if "output=csv" in url or "format=csv" in url:
             return url
         raise HTTPException(
@@ -801,17 +810,37 @@ def _extract_google_sheet_csv_url(sheet_url: str) -> str:
     raise HTTPException(status_code=400, detail="Invalid Google Sheets URL or Sheet ID.")
 
 
-def _fetch_sheet_csv_bytes(csv_url: str) -> bytes:
-    import urllib.request
-    import urllib.error
+_SHEET_MAX_BYTES = 5 * 1024 * 1024
 
+
+def _is_google_sheet_host(url: str) -> bool:
+    parsed = urlparse(url)
+    host = parsed.hostname or ""
+    return parsed.scheme == "https" and (host == "docs.google.com" or host.endswith(".googleusercontent.com"))
+
+
+class _GoogleOnlyRedirect(urllib.request.HTTPRedirectHandler):
+    """Google serves sheet exports through a redirect; never follow one anywhere else."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _is_google_sheet_host(newurl):
+            raise urllib.error.HTTPError(newurl, 400, "Redirect outside Google is not allowed", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _fetch_sheet_csv_bytes(csv_url: str) -> bytes:
+    if not _is_google_sheet_host(csv_url):
+        raise HTTPException(status_code=400, detail="Only Google Sheets links can be imported.")
     req = urllib.request.Request(
         csv_url,
         headers={"User-Agent": "CertifyPro-Sync/1.0 (+https://certifypro.org)"}
     )
+    opener = urllib.request.build_opener(_GoogleOnlyRedirect())
     try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            content = resp.read()
+        with opener.open(req, timeout=20) as resp:
+            content = resp.read(_SHEET_MAX_BYTES + 1)
+            if len(content) > _SHEET_MAX_BYTES:
+                raise HTTPException(status_code=413, detail="The sheet is larger than 5 MB. Export fewer rows.")
             if not content:
                 raise HTTPException(status_code=400, detail="Received empty content from the Google Sheet.")
             return content
