@@ -7,7 +7,8 @@ from app import database
 def test_app_engine_uses_local_test_database():
     assert database.engine.url.drivername == "sqlite"
     db_file = Path(database.engine.url.database).resolve()
-    assert db_file == (Path(__file__).resolve().parent / "test_app_engine.db")
+    assert db_file.parent == Path(__file__).resolve().parent
+    assert db_file.name.startswith("test_app_engine_") and db_file.suffix == ".db"
 
 
 def test_postgres_urls_use_the_installed_psycopg2_driver():

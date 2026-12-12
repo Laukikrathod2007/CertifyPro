@@ -21,9 +21,8 @@ os.environ["VERIFY_BASE_URL"] = "http://testserver"
 # load_dotenv does not override variables that are already set, so pin the
 # app database here, before any app module is imported. It is a separate,
 # freshly migrated file; the test sessions use TEST_DATABASE_URL below.
-APP_DB_PATH = Path(__file__).resolve().parent / "test_app_engine.db"
-if APP_DB_PATH.exists():
-    APP_DB_PATH.unlink()
+# One file per test run: an interrupted run can leave its file locked on Windows.
+APP_DB_PATH = Path(__file__).resolve().parent / f"test_app_engine_{os.getpid()}.db"
 APP_DATABASE_URL = f"sqlite:///{APP_DB_PATH}"
 os.environ["DATABASE_URL"] = APP_DATABASE_URL
 os.environ["STORAGE_BACKEND"] = "local"
@@ -45,11 +44,15 @@ def setup_test_db():
             pass
     Base.metadata.create_all(bind=test_engine)
     yield
-    if TEST_DB_PATH.exists():
-        try:
-            TEST_DB_PATH.unlink()
-        except Exception:
-            pass
+    from app.database import engine as app_engine
+
+    app_engine.dispose()
+    for path in (TEST_DB_PATH, APP_DB_PATH):
+        if path.exists():
+            try:
+                path.unlink()
+            except Exception:
+                pass
 
 
 @pytest.fixture
