@@ -372,3 +372,34 @@ def test_delete_all_participants_removes_api_event_receipts(client, auth_headers
     assert resp.status_code == 200, resp.text
     assert db_session.query(models.IntegrationEvent).filter_by(source_event_id="evt-1").count() == 0
     assert db_session.query(models.Participant).filter_by(email="api.person@test.com").count() == 0
+
+
+def test_batch_api_is_rate_limited_and_checks_the_owner(client, auth_headers, db_session):
+    """The batch endpoint uses the same key authentication as the single API:
+    the per-minute limit applies and a disabled owner's key stops working."""
+    from datetime import datetime
+
+    from app import models
+
+    api_key = client.post("/api/v1/integration-keys", json={"name": "Batch Limit Key"},
+                          headers=auth_headers).json()["api_key"]
+    body = {"participants": [{"name": "Nobody"}], "auto_dispatch": False}
+    headers = {"X-API-Key": api_key}
+
+    key = db_session.query(models.IntegrationKey).filter_by(name="Batch Limit Key").one()
+    key.rate_window_started_at = datetime.utcnow()
+    key.rate_window_count = 120
+    db_session.commit()
+    limited = client.post("/api/v1/credentials/batch", json=body, headers=headers)
+    assert limited.status_code == 429
+    assert limited.headers["Retry-After"] == "60"
+
+    key.rate_window_count = 0
+    owner = db_session.query(models.User).filter_by(id=key.owner_id).one()
+    owner.is_active = False
+    db_session.commit()
+    try:
+        assert client.post("/api/v1/credentials/batch", json=body, headers=headers).status_code == 401
+    finally:
+        owner.is_active = True
+        db_session.commit()

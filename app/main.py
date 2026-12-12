@@ -1265,21 +1265,13 @@ def sync_google_sheets(
 def issue_batch_credentials(
     payload: BatchIssueRequest,
     db: Session = Depends(get_db),
-    api_key: str = Header(default="", alias="X-API-Key", max_length=100),
+    key: models.IntegrationKey = Depends(get_integration_key),
 ) -> Dict[str, Any]:
     """
     High-throughput batch credential issuing API for enterprise connectors.
     Accepts up to 500 recipients per call with automated duplicate skipping.
+    Authenticated and rate-limited exactly like the single-credential API.
     """
-    if not api_key:
-        raise HTTPException(status_code=401, detail="X-API-Key header required.")
-    key = db.query(models.IntegrationKey).filter(
-        models.IntegrationKey.key_hash == _integration_key_hash(api_key),
-        models.IntegrationKey.revoked_at.is_(None),
-    ).first()
-    if not key:
-        raise HTTPException(status_code=401, detail="Invalid integration credential.")
-
     org_id = key.org_id
     org = db.query(models.Organization).filter(models.Organization.id == org_id).first() if org_id else None
 
