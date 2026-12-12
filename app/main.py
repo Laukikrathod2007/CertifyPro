@@ -1201,6 +1201,7 @@ def sync_google_sheets(
                     layout=effective_layout,
                     template_path=effective_tpl,
                     attributes=p_attrs,
+                    org_id=p.org_id,
                 )
                 p.storage_key = storage_key
                 p.certificate_file = os.path.basename(legacy_path) if legacy_path else None
@@ -1335,6 +1336,7 @@ def issue_batch_credentials(
                     layout=effective_layout,
                     template_path=effective_tpl,
                     attributes=p_attrs,
+                    org_id=p.org_id,
                 )
                 p.storage_key = storage_key
                 p.certificate_file = os.path.basename(legacy_path) if legacy_path else None
@@ -1423,6 +1425,7 @@ def post_layout(payload: Dict[str, Any], db: Session = Depends(get_db), current_
                     verify_token=p.verify_token,
                     layout=effective_layout,
                     template_path=effective_tpl,
+                    org_id=p.org_id,
                 )
                 p.storage_key = storage_key
                 p.certificate_file = os.path.basename(legacy_path) if legacy_path else None
@@ -2192,6 +2195,7 @@ def retry_failed(payload: SendEmailsRequest = None, db: Session = Depends(get_db
                 verify_token=participant.verify_token,
                 layout=get_effective_layout(participant.organization),
                 template_path=get_effective_template_path(participant.organization),
+                org_id=participant.org_id,
             )
             
             # Update participant with new storage location
@@ -2291,6 +2295,7 @@ def generate_pending(db: Session = Depends(get_db), current_user: models.User = 
                 layout=layout,
                 template_path=template_path,
                 attributes=attrs,
+                org_id=p.org_id,
             )
             p.storage_key = storage_key
             p.certificate_file = os.path.basename(legacy_path) if legacy_path else None
@@ -2394,6 +2399,7 @@ def _run_email_job(job_id: str, subject: Optional[str], message_body: Optional[s
                     layout=get_effective_layout(participant.organization),
                     template_path=get_effective_template_path(participant.organization),
                     attributes=attrs,
+                    org_id=participant.org_id,
                 )
                 participant.storage_key = storage_key
                 participant.certificate_file = os.path.basename(legacy_path) if legacy_path else None

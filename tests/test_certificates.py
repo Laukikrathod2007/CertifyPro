@@ -208,3 +208,35 @@ def test_zip_download_includes_pdfs_kept_only_in_storage(client, org_auth_header
     with zipfile.ZipFile(io.BytesIO(resp.content)) as zf:
         assert sorted(zf.namelist()) == ["A_a_tok.pdf", "B_b_tok.pdf"]
         assert zf.read("A_a_tok.pdf") == b"%PDF-A"
+
+
+def test_certificates_are_stored_under_the_organization_prefix():
+    """Two organizations issuing the same name and email must not share a file."""
+    from app import certificate_generator as cg
+
+    store = cg.get_certificate_storage()
+    key_a, _ = cg.generate_certificate(name="Same Person", email="same@example.com", org_id=101)
+    key_b, _ = cg.generate_certificate(name="Same Person", email="same@example.com", org_id=202)
+    try:
+        assert key_a.startswith("certificates/org_101/")
+        assert key_b.startswith("certificates/org_202/")
+        assert key_a != key_b
+        assert store.file_exists(key_a) and store.file_exists(key_b)
+    finally:
+        for key in (key_a, key_b):
+            try:
+                store.delete_file(key)
+            except FileNotFoundError:
+                pass
+
+
+def test_participants_are_issued_into_their_organization_folder(client, org_auth_headers, db_session):
+    """Generating through the API files each PDF under the issuing organization."""
+    from app import models
+
+    csv = b"Name,Email\nFolder Person,folder.person@example.com\n"
+    resp = client.post("/generate-certificates", files={"file": ("p.csv", csv, "text/csv")}, headers=org_auth_headers)
+    assert resp.status_code == 200, resp.text
+    client.post("/generate-pending", headers=org_auth_headers)
+    person = db_session.query(models.Participant).filter_by(email="folder.person@example.com").one()
+    assert person.storage_key.startswith(f"certificates/org_{person.org_id}/")
