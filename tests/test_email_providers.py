@@ -339,3 +339,20 @@ class TestDualProviderEmailService:
                 # Verify database operations
                 assert mock_db.add.called
                 assert mock_db.commit.called
+
+
+def test_when_every_provider_fails_the_message_names_each_one(test_message):
+    """Showing only the last provider's error hid why the first one (Brevo) failed."""
+    db = Mock(spec=Session)
+    db.query.return_value.filter.return_value.first.return_value = None
+    with provider_env({"BREVO_API_KEY": "test-brevo", "RESEND_API_KEY": "test-resend"}):
+        service = DualProviderEmailService(db)
+        with patch.object(service.providers[0][0], "send_email") as brevo, \
+                patch.object(service.providers[1][0], "send_email") as resend:
+            brevo.return_value = SendResult(success=False, error="Brevo API error 401: unrecognised IP", provider="brevo")
+            resend.return_value = SendResult(success=False, error="Resend API error 403: domain not verified", provider="resend")
+            result = service.send_email(test_message)
+    assert result.success is False
+    assert "All providers failed" in result.error
+    assert "Brevo API error 401: unrecognised IP" in result.error
+    assert "Resend API error 403: domain not verified" in result.error

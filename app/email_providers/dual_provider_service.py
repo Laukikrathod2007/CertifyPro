@@ -94,7 +94,7 @@ class DualProviderEmailService:
             )
         
         # Try each provider in order
-        last_error = None
+        errors: list = []
         for provider, daily_limit in self.providers:
             provider_name = provider.get_provider_name().lower()
             
@@ -107,7 +107,7 @@ class DualProviderEmailService:
                     f"{provider.get_provider_name()} quota exhausted "
                     f"({used_today}/{daily_limit}), trying next provider"
                 )
-                last_error = f"{provider.get_provider_name()} quota exhausted"
+                errors.append(f"{provider.get_provider_name()}: daily quota used up")
                 continue
             
             # Try to send
@@ -130,13 +130,13 @@ class DualProviderEmailService:
                 logger.warning(
                     f"{provider.get_provider_name()} send failed: {result.error}"
                 )
-                last_error = result.error
+                errors.append(result.error or f"{provider.get_provider_name()}: unknown error")
                 # Continue to next provider
         
         # All providers failed
         return SendResult(
             success=False,
-            error=f"All providers failed. Last error: {last_error}",
+            error="All providers failed. " + " | ".join(errors),
             provider=None,
         )
     
