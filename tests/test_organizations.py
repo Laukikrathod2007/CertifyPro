@@ -152,3 +152,32 @@ def test_saving_a_layout_requires_an_organization(client, db_session):
     db_session.commit()
     headers = {"Authorization": f"Bearer {auth.create_access_token(user.email)}"}
     assert client.post("/layout", json={"name_x": 0.5}, headers=headers).status_code == 409
+
+
+def test_accounts_without_an_organization_cannot_touch_organizer_data(client, org_auth_headers, db_session):
+    """Org-less accounts used to share the rows whose org_id is NULL. Every
+    route that reads or changes organizer data now refuses them with 409."""
+    from app import auth, models
+
+    user = models.User(email="orphan@test.com", hashed_password=auth.hash_password("Password123!"))
+    db_session.add(user)
+    db_session.commit()
+    orphan = {"Authorization": f"Bearer {auth.create_access_token(user.email)}"}
+
+    reads = ["/status", "/analytics", "/layout", "/email-quota", "/download-certificates",
+             "/api/v1/integration-keys", "/preview?name=Someone"]
+    writes = [("/generate-pending", None), ("/send-emails", None), ("/reset-status", None),
+              ("/retry-failed", None), ("/preview-live", {"name": "x"}),
+              ("/api/v1/integration-keys", {"name": "k"}), ("/participants/1/revoke", None)]
+    for path in reads:
+        assert client.get(path, headers=orphan).status_code == 409, path
+    for path, body in writes:
+        resp = client.post(path, json=body, headers=orphan) if body is not None else client.post(path, headers=orphan)
+        assert resp.status_code == 409, path
+    assert client.delete("/participants", headers=orphan).status_code == 409
+
+    # Account-level routes still work, so the screen can send them to organization setup.
+    assert client.get("/auth/me", headers=orphan).status_code == 200
+    assert client.get("/organizations/me", headers=orphan).json()["organization"] is None
+    assert client.post("/organizations", json={"name": "Orphan Org"}, headers=orphan).status_code == 200
+    assert client.get("/status", headers=orphan).status_code == 200

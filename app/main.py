@@ -131,6 +131,18 @@ def get_effective_layout(org: Optional[models.Organization]) -> dict:
 get_effective_template_path = org_templates.effective_template_path
 
 
+def require_organization(current_user: models.User = Depends(get_current_user)) -> models.User:
+    """Authenticated user who has finished creating their organization.
+
+    Accounts without one would all share the rows whose org_id is NULL, so
+    routes that create or change organizer data require this instead of
+    plain get_current_user.
+    """
+    if current_user.organization is None:
+        raise HTTPException(status_code=409, detail="Create your organization first.")
+    return current_user
+
+
 def _participant_query(db: Session, user: models.User):
     """Return only records belonging to this user's organization."""
     query = db.query(models.Participant)
@@ -845,7 +857,7 @@ def get_integration_key(
 def create_integration_key(
     payload: IntegrationKeyRequest,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
+    current_user: models.User = Depends(require_organization),
 ) -> Dict[str, Any]:
     """Create a scoped automation key; the full secret is returned only once."""
     key_name = payload.name.strip()
@@ -875,7 +887,7 @@ def create_integration_key(
 @app.get("/api/v1/integration-keys")
 def list_integration_keys(
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
+    current_user: models.User = Depends(require_organization),
 ) -> List[Dict[str, Any]]:
     keys = db.query(models.IntegrationKey).filter(
         models.IntegrationKey.owner_id == current_user.id
@@ -894,7 +906,7 @@ def list_integration_keys(
 def revoke_integration_key(
     key_id: int,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
+    current_user: models.User = Depends(require_organization),
 ) -> Dict[str, Any]:
     key = db.query(models.IntegrationKey).filter(
         models.IntegrationKey.id == key_id,
@@ -1033,7 +1045,7 @@ def get_integration_job_status(
 def preview_google_sheets_sync(
     payload: GoogleSheetSyncRequest,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
+    current_user: models.User = Depends(require_organization),
 ) -> Dict[str, Any]:
     """Dry-run preview of participants from a live Google Sheet URL without committing."""
     csv_url = _extract_google_sheet_csv_url(payload.sheet_url)
@@ -1055,7 +1067,7 @@ def preview_google_sheets_sync(
 def sync_google_sheets(
     payload: GoogleSheetSyncRequest,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
+    current_user: models.User = Depends(require_organization),
 ) -> Dict[str, Any]:
     """
     Directly ingest participants from a live Google Sheet URL.
@@ -1354,7 +1366,7 @@ def issue_batch_credentials(
     }
 
 @app.get("/layout")
-def get_layout(current_user: models.User = Depends(get_current_user)) -> Dict[str, Any]:
+def get_layout(current_user: models.User = Depends(require_organization)) -> Dict[str, Any]:
     # Return organization-scoped layout if configured, otherwise fallback to default
     return get_effective_layout(current_user.organization)
 
@@ -1408,7 +1420,7 @@ def post_layout(payload: Dict[str, Any], db: Session = Depends(get_db), current_
 
 
 @app.get("/preview")
-def preview(name: str, current_user: models.User = Depends(get_current_user)) -> Response:
+def preview(name: str, current_user: models.User = Depends(require_organization)) -> Response:
     """
     Generate a preview certificate PDF for a given name using SAVED layout and template.
     """
@@ -1424,7 +1436,7 @@ def preview(name: str, current_user: models.User = Depends(get_current_user)) ->
 
 
 @app.post("/preview-live")
-def preview_live(request: PreviewLiveRequest, current_user: models.User = Depends(get_current_user)) -> Response:
+def preview_live(request: PreviewLiveRequest, current_user: models.User = Depends(require_organization)) -> Response:
     """
     Generate a preview certificate PDF using PROVIDED layout (unsaved state) and org template.
     """
@@ -1440,7 +1452,7 @@ def preview_live(request: PreviewLiveRequest, current_user: models.User = Depend
 
 
 @app.get("/download-certificates")
-def download_certificates(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)) -> StreamingResponse:
+def download_certificates(db: Session = Depends(get_db), current_user: models.User = Depends(require_organization)) -> StreamingResponse:
     """
     Download a ZIP archive of all generated PDFs in generated/.
     """
@@ -1484,7 +1496,7 @@ def download_certificates(db: Session = Depends(get_db), current_user: models.Us
 def download_generated_file(
     filename: str,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
+    current_user: models.User = Depends(require_organization),
 ) -> Response:
     """Serve an organizer's PDF only after confirming it belongs to their organization."""
     safe = Path(filename).name
@@ -1640,7 +1652,7 @@ def api_readiness() -> Dict[str, Any]:
 @app.get("/email-quota")
 def get_email_quota_status(
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
+    current_user: models.User = Depends(require_organization),
 ) -> Dict[str, Any]:
     """
     Get current email quota status for all configured providers.
@@ -1902,7 +1914,7 @@ def verify_certificate(request: Request, token: str, db: Session = Depends(get_d
 
 
 @app.get("/status")
-def get_status(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)) -> List[Dict[str, Any]]:
+def get_status(db: Session = Depends(get_db), current_user: models.User = Depends(require_organization)) -> List[Dict[str, Any]]:
     participants = _participant_query(db, current_user).order_by(models.Participant.created_at.desc()).all()
     result: List[Dict[str, Any]] = []
     for p in participants:
@@ -1932,7 +1944,7 @@ def get_status(db: Session = Depends(get_db), current_user: models.User = Depend
 def preview_participant_import(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
+    current_user: models.User = Depends(require_organization),
 ) -> Dict[str, Any]:
     """Validate a CSV and show a bounded preview without creating records."""
     frame, _ = read_participant_csv(file)
@@ -2022,7 +2034,7 @@ def _process_upload(file: UploadFile, db: Session, current_user: models.User) ->
 
 
 @app.post("/generate-certificates")
-def generate_certificates(file: UploadFile = File(...), db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)) -> Dict[str, Any]:
+def generate_certificates(file: UploadFile = File(...), db: Session = Depends(get_db), current_user: models.User = Depends(require_organization)) -> Dict[str, Any]:
     """
     Import CSV into the database for processing using pandas to_sql to ensure clean appending.
     """
@@ -2124,12 +2136,12 @@ def generate_certificates(file: UploadFile = File(...), db: Session = Depends(ge
 
 
 @app.post("/upload")
-def upload_csv(file: UploadFile = File(...), db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)) -> Dict[str, Any]:
+def upload_csv(file: UploadFile = File(...), db: Session = Depends(get_db), current_user: models.User = Depends(require_organization)) -> Dict[str, Any]:
     return _process_upload(file, db, current_user)
 
 
 @app.post("/retry-failed")
-def retry_failed(payload: SendEmailsRequest = None, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)) -> Dict[str, Any]:
+def retry_failed(payload: SendEmailsRequest = None, db: Session = Depends(get_db), current_user: models.User = Depends(require_organization)) -> Dict[str, Any]:
     if _owner_has_active_job(db, current_user.id):
         raise HTTPException(status_code=409, detail="Wait for the active email dispatch to finish before retrying failed recipients.")
 
@@ -2220,7 +2232,7 @@ def retry_failed(payload: SendEmailsRequest = None, db: Session = Depends(get_db
 
 
 @app.post("/generate-pending")
-def generate_pending(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)) -> Dict[str, Any]:
+def generate_pending(db: Session = Depends(get_db), current_user: models.User = Depends(require_organization)) -> Dict[str, Any]:
     """
     Generate PDFs for all participants with status='pending' and certificate_file=None.
     """
@@ -2569,7 +2581,7 @@ def stop_email_workers() -> None:
 def send_emails(
     payload: SendEmailsRequest = None,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
+    current_user: models.User = Depends(require_organization),
 ) -> Dict[str, Any]:
     """
     Kick off async email dispatch for all pending participants.
@@ -2597,7 +2609,7 @@ def send_emails(
 
 
 @app.delete("/participants")
-def delete_participants(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)) -> Dict[str, Any]:
+def delete_participants(db: Session = Depends(get_db), current_user: models.User = Depends(require_organization)) -> Dict[str, Any]:
     if _owner_has_active_job(db, current_user.id):
         raise HTTPException(status_code=409, detail="Wait for the email dispatch to finish before deleting participants.")
     participants = _participant_query(db, current_user).all()
@@ -2638,7 +2650,7 @@ def delete_participants(db: Session = Depends(get_db), current_user: models.User
     return {"status": "ok", "message": "All database records and PDF files cleared."}
 
 @app.post("/reset-status")
-def reset_status(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)) -> Dict[str, Any]:
+def reset_status(db: Session = Depends(get_db), current_user: models.User = Depends(require_organization)) -> Dict[str, Any]:
     """Reset all participants to 'pending' to allow re-sending."""
     if _owner_has_active_job(db, current_user.id):
         raise HTTPException(status_code=409, detail="Wait for the email dispatch to finish before resetting statuses.")
@@ -2650,7 +2662,7 @@ def reset_status(db: Session = Depends(get_db), current_user: models.User = Depe
 # ── Certificate Management Endpoints ──────────────────────────
 
 @app.post("/participants/{participant_id}/revoke")
-def revoke_certificate(participant_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)) -> Dict[str, Any]:
+def revoke_certificate(participant_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(require_organization)) -> Dict[str, Any]:
     """
     Revoke a certificate. The PDF still exists but the verification
     page will show 'Certificate Revoked' when the QR is scanned.
@@ -2668,7 +2680,7 @@ def revoke_certificate(participant_id: int, db: Session = Depends(get_db), curre
 
 
 @app.post("/participants/{participant_id}/restore")
-def restore_certificate(participant_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)) -> Dict[str, Any]:
+def restore_certificate(participant_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(require_organization)) -> Dict[str, Any]:
     """Restore a previously revoked certificate back to valid state."""
     p = _owned_participant(db, current_user, participant_id)
     p.is_revoked = False
@@ -2686,7 +2698,7 @@ def set_expiry(
     participant_id: int,
     payload: SetExpiryRequest,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
+    current_user: models.User = Depends(require_organization),
 ) -> Dict[str, Any]:
     """
     Set or clear the expiry date on a certificate.
@@ -2724,7 +2736,7 @@ def debug_info(db: Session = Depends(get_db), current_user: models.User = Depend
 # GET /analytics would match it with token="analytics" → 404.
 
 @app.get("/analytics")
-def get_analytics(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)) -> Dict[str, Any]:
+def get_analytics(db: Session = Depends(get_db), current_user: models.User = Depends(require_organization)) -> Dict[str, Any]:
     """Per-batch analytics summary."""
     from sqlalchemy import func
 
