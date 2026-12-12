@@ -159,6 +159,30 @@ def test_google_sheets_preview_and_sync(client, auth_headers, monkeypatch):
     assert sync_dup.json()["summary"]["duplicates_skipped"] == 2
 
 
+def test_google_sheets_sync_keeps_extra_columns(client, auth_headers, db_session, monkeypatch):
+    """Columns beyond name/email/event become custom fields instead of crashing the sync."""
+    import json
+
+    from app import main, models
+
+    csv_bytes = b"Name,Email,Grade,Team\nExtra Cols,extra.cols@test.com,A+,Blue\nNo Grade,no.grade@test.com,,Red\n"
+    monkeypatch.setattr(main, "_fetch_sheet_csv_bytes", lambda url: csv_bytes)
+    resp = client.post("/api/v1/integrations/google-sheets/sync", json={
+        "sheet_url": "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit#gid=0",
+        "auto_generate": False,
+        "auto_dispatch": False,
+    }, headers=auth_headers)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["summary"]["ingested"] == 2
+
+    first = db_session.query(models.Participant).filter_by(email="extra.cols@test.com").one()
+    # Column names are normalised to lower case by the CSV parser.
+    assert json.loads(first.attributes_json) == {"grade": "A+", "team": "Blue"}
+    # An empty cell is left out rather than stored as "nan".
+    second = db_session.query(models.Participant).filter_by(email="no.grade@test.com").one()
+    assert json.loads(second.attributes_json) == {"team": "Red"}
+
+
 def test_batch_offline_issuance_and_claim(client, auth_headers, db_session):
     from app import models
     # 1. Create an API key

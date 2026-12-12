@@ -20,6 +20,7 @@ from urllib.parse import quote as urllib_quote
 from pydantic import BaseModel, Field
 
 from dotenv import load_dotenv
+import pandas as pd
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
