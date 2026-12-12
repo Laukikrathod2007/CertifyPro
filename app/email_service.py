@@ -15,6 +15,10 @@ from app.email_providers.dual_provider_service import DualProviderEmailService
 logger = logging.getLogger(__name__)
 
 
+class EmailDeliveryError(RuntimeError):
+    """Brevo/Resend could not send the email; the message says why."""
+
+
 def _resolve_pdf(pdf_path: Optional[str], pdf_bytes: Optional[bytes], pdf_filename: Optional[str]) -> Tuple[str, bytes]:
     """Return (attachment name, PDF bytes) from bytes if given, else from a local file.
 
@@ -70,6 +74,7 @@ def send_certificate_email(
     if not message_body:
         message_body = "We are pleased to share your certificate. Please find it attached."
 
+    dual_error = None
     # Try dual-provider first (unless explicitly using legacy SMTP)
     if not use_legacy_smtp and db is not None:
         try:
@@ -91,11 +96,13 @@ def send_certificate_email(
             if result:
                 logger.info(f"Email sent via dual-provider: {result}")
                 return result
-            else:
-                logger.warning("Dual-provider failed, falling back to Gmail SMTP")
         except Exception as e:
-            logger.warning(f"Dual-provider error: {e}, falling back to Gmail SMTP")
-    
+            dual_error = str(e) or type(e).__name__
+            logger.warning(f"Dual-provider error: {dual_error}")
+    if dual_error and not os.getenv("APP_PASSWORD"):
+        # Gmail is not set up, so its "credentials missing" error would hide the real reason.
+        raise EmailDeliveryError(dual_error)
+
     # Fallback to Gmail SMTP
     _send_via_smtp(
         display_name=display_name,
@@ -180,9 +187,8 @@ def _send_via_dual_provider(
     
     if result.success:
         return result.provider
-    else:
-        logger.error(f"Dual-provider send failed: {result.error}")
-        return None
+    logger.error(f"Dual-provider send failed: {result.error}")
+    raise EmailDeliveryError(result.error or "Brevo and Resend could not send this email.")
 
 
 def _send_via_smtp(

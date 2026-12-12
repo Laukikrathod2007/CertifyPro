@@ -49,3 +49,74 @@ def test_dual_provider_attaches_the_pdf_bytes(monkeypatch):
     )
     assert provider == "brevo"
     assert sent[0].attachments == [("Jane.pdf", b"%PDF r2", "application/pdf")]
+
+
+def _fake_service(success, error=None, provider="brevo"):
+    class FakeService:
+        providers = [object()]
+
+        def __init__(self, db):
+            pass
+
+        def send_email(self, message):
+            return type("R", (), {"success": success, "provider": provider, "error": error})()
+
+    return FakeService
+
+
+def _send(**extra):
+    return email_service.send_certificate_email(
+        display_name="Jane", recipient_email="jane@example.com", certificate_name="Jane",
+        db=object(), pdf_path="", pdf_bytes=b"%PDF", pdf_filename="Jane.pdf", **extra,
+    )
+
+
+def test_a_provider_failure_is_reported_as_itself_not_as_missing_gmail(monkeypatch):
+    """When Brevo/Resend reject the email and Gmail is not set up, the organizer must see why."""
+    monkeypatch.setattr(email_service, "DualProviderEmailService",
+                        _fake_service(False, "Brevo API error 401: unrecognised IP address"))
+    monkeypatch.setenv("SENDER_EMAIL", "certificates@example.com")
+    monkeypatch.delenv("APP_PASSWORD", raising=False)
+    with pytest.raises(email_service.EmailDeliveryError) as err:
+        _send()
+    assert "401" in str(err.value) and "unrecognised IP" in str(err.value)
+    assert "Gmail" not in str(err.value)
+
+
+def test_an_unexpected_provider_error_is_also_reported(monkeypatch):
+    class Exploding:
+        providers = [object()]
+
+        def __init__(self, db):
+            pass
+
+        def send_email(self, message):
+            raise ConnectionError("network unreachable")
+
+    monkeypatch.setattr(email_service, "DualProviderEmailService", Exploding)
+    monkeypatch.setenv("SENDER_EMAIL", "certificates@example.com")
+    monkeypatch.delenv("APP_PASSWORD", raising=False)
+    with pytest.raises(email_service.EmailDeliveryError, match="network unreachable"):
+        _send()
+
+
+def test_gmail_is_still_the_fallback_when_it_is_configured(monkeypatch):
+    monkeypatch.setattr(email_service, "DualProviderEmailService", _fake_service(False, "Brevo API error 500"))
+    monkeypatch.setenv("SENDER_EMAIL", "certificates@example.com")
+    monkeypatch.setenv("APP_PASSWORD", "app-password")
+    monkeypatch.setattr(email_service, "_send_via_smtp", lambda **kw: None)
+    assert _send() == "gmail_smtp"
+
+
+def test_with_nothing_configured_the_gmail_message_remains(monkeypatch):
+    class NoProviders:
+        providers = []
+
+        def __init__(self, db):
+            pass
+
+    monkeypatch.setattr(email_service, "DualProviderEmailService", NoProviders)
+    monkeypatch.setenv("SENDER_EMAIL", "certificates@example.com")
+    monkeypatch.delenv("APP_PASSWORD", raising=False)
+    with pytest.raises(RuntimeError, match="credentials not configured"):
+        _send()
