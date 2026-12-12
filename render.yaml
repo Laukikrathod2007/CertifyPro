@@ -74,6 +74,14 @@ services:
         sync: false
       - key: RESEND_API_KEY
         sync: false
+      # Who may sign up after the first admin: comma-separated invite codes, or
+      # SIGNUP_OPEN=true for anyone. Leave both unset to keep signup closed.
+      - key: SIGNUP_INVITE_CODES
+        sync: false
+      # Emails one organization may send per UTC day (0 = no limit). Brevo's free
+      # plan allows 300/day in total across all organizations.
+      - key: ORG_DAILY_EMAIL_LIMIT
+        value: "100"
       # Sender address; must be verified in Brevo and Resend.
       - key: SENDER_EMAIL
         sync: false
