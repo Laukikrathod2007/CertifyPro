@@ -65,8 +65,8 @@ def send_certificate_email(
     Returns:
         Provider name used ('brevo', 'resend', or 'gmail_smtp')
     """
-    sender_email = os.getenv("SENDER_EMAIL")
-    sender_name = os.getenv("SENDER_NAME", "Certificate Team")
+    sender_email = (os.getenv("SENDER_EMAIL") or "").strip() or None
+    sender_name = (os.getenv("SENDER_NAME") or "").strip() or "Certificate Team"
 
     if not subject:
         subject = "Your Certificate"

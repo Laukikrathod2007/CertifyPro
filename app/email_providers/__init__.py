@@ -6,6 +6,7 @@ and failover. This enables free-tier operation with 300/day (Brevo) + 100/day
 (Resend) = 400 emails/day without hitting limits.
 """
 
+import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import datetime
@@ -76,3 +77,20 @@ class EmailProvider(ABC):
     def get_provider_name(self) -> str:
         """Return human-readable provider name (e.g., 'Brevo', 'Resend')."""
         pass
+
+
+_SECRET_PATTERNS = (
+    re.compile(r"xkeysib-[A-Za-z0-9_\-]+"),   # Brevo API key
+    re.compile(r"\bre_[A-Za-z0-9_]{12,}"),    # Resend API key
+)
+
+
+def redact_secrets(text: str) -> str:
+    """Replace API keys in text with [redacted].
+
+    Library errors can echo the request headers, which hold the key, and the
+    message is shown to organizers and stored with the failed recipient.
+    """
+    for pattern in _SECRET_PATTERNS:
+        text = pattern.sub("[redacted]", text)
+    return text

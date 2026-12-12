@@ -11,7 +11,7 @@ import logging
 from typing import Optional
 import requests
 
-from . import EmailProvider, EmailMessage, SendResult
+from . import EmailProvider, EmailMessage, SendResult, redact_secrets
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +33,7 @@ class BrevoProvider(EmailProvider):
         Args:
             api_key: Brevo API key (defaults to BREVO_API_KEY env var)
         """
-        self.api_key = api_key or os.getenv("BREVO_API_KEY")
+        self.api_key = (api_key or os.getenv("BREVO_API_KEY") or "").strip()
         if not self.api_key:
             raise ValueError("BREVO_API_KEY not configured")
         
@@ -105,7 +105,7 @@ class BrevoProvider(EmailProvider):
                     quota_remaining=self.get_quota_remaining(),
                 )
             else:
-                error_msg = f"Brevo API error {response.status_code}: {response.text}"
+                error_msg = redact_secrets(f"Brevo API error {response.status_code}: {response.text}")
                 logger.error(error_msg)
                 return SendResult(
                     success=False,
@@ -119,7 +119,7 @@ class BrevoProvider(EmailProvider):
             return SendResult(success=False, error=error_msg, provider="brevo")
             
         except Exception as e:
-            error_msg = f"Brevo send failed: {str(e)}"
+            error_msg = redact_secrets(f"Brevo send failed: {str(e)}")
             logger.exception(error_msg)
             return SendResult(success=False, error=error_msg, provider="brevo")
     
