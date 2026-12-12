@@ -156,6 +156,42 @@ def _participant_attributes(participant: models.Participant) -> Optional[Dict[st
     return data if isinstance(data, dict) else None
 
 
+_DEFAULT_ORG_DAILY_EMAIL_LIMIT = 100
+
+
+def _org_daily_email_limit() -> int:
+    """Emails one organization may send per UTC day; 0 means no per-organization limit."""
+    try:
+        return max(0, int(os.getenv("ORG_DAILY_EMAIL_LIMIT", str(_DEFAULT_ORG_DAILY_EMAIL_LIMIT))))
+    except ValueError:
+        return _DEFAULT_ORG_DAILY_EMAIL_LIMIT
+
+
+def _org_emails_sent_today(db: Session, org_id: Optional[int]) -> int:
+    """Certificates delivered today (UTC) for this organization, counted from send attempts."""
+    start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    query = (
+        db.query(func.count(models.SendAttempt.id))
+        .join(models.Participant, models.Participant.id == models.SendAttempt.participant_id)
+        .filter(
+            models.SendAttempt.status.in_(["sent", "sent_to_backup"]),
+            models.SendAttempt.attempted_at >= start,
+        )
+    )
+    query = query.filter(models.Participant.org_id == org_id if org_id is not None else models.Participant.org_id.is_(None))
+    return int(query.scalar() or 0)
+
+
+def _seconds_until_utc_midnight() -> int:
+    now = datetime.utcnow()
+    tomorrow = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    return max(1, int((tomorrow - now).total_seconds()))
+
+
+def _email_limit_message(limit: int) -> str:
+    return f"Your organization has reached its daily limit of {limit} emails. It resets at midnight UTC."
+
+
 def _email_pdf_args(storage_key: str, legacy_path: str) -> Dict[str, Any]:
     """How to hand a certificate PDF to the email sender.
 
@@ -2452,7 +2488,16 @@ def _run_email_job(job_id: str, subject: Optional[str], message_body: Optional[s
             pending_query = pending_query.filter(models.Participant.id.in_(target_ids))
         pending_participants = pending_query.all()
 
+        daily_limit = _org_daily_email_limit()
         for participant in pending_participants:
+            if daily_limit and _org_emails_sent_today(db, org_id) >= daily_limit:
+                job_record.last_error = (
+                    f"Daily limit of {daily_limit} emails reached; the remaining recipients "
+                    "stay pending until tomorrow (UTC)."
+                )
+                job_record.updated_at = datetime.utcnow()
+                db.commit()
+                break
             lease_now = datetime.utcnow()
             renewed = db.query(models.EmailJob).filter(
                 models.EmailJob.id == job_id,
@@ -2720,11 +2765,24 @@ def send_emails(
         return {"summary": {"total_pending_before": 0, "sent": 0, "failed": 0, "skipped": 0}}
 
     org_id = current_user.organization.id if current_user.organization else None
+    daily_limit = _org_daily_email_limit()
+    remaining_today = None
+    if daily_limit:
+        remaining_today = daily_limit - _org_emails_sent_today(db, org_id)
+        if remaining_today <= 0:
+            raise HTTPException(
+                status_code=429,
+                detail=_email_limit_message(daily_limit),
+                headers={"Retry-After": str(_seconds_until_utc_midnight())},
+            )
+        pending_count = min(pending_count, remaining_today)
     subject = payload.subject if payload else None
     message_body = payload.message_body if payload else None
     job_id = _new_job(current_user.id, org_id, db, subject, message_body, pending_count)
-
-    return {"job_id": job_id, "total": pending_count}
+    result: Dict[str, Any] = {"job_id": job_id, "total": pending_count}
+    if daily_limit:
+        result.update({"daily_limit": daily_limit, "remaining_today": remaining_today})
+    return result
 
 
 @app.delete("/participants")
