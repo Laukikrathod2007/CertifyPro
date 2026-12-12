@@ -63,3 +63,5 @@ node_modules/
 # Design-tool scratch files and TypeScript incremental build info
 .taste-skill/
 frontend/tsconfig.tsbuildinfo
+# Per-organization template cache (the durable copy is in storage)
+templates/org_*_certificate.png
