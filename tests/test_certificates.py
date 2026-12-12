@@ -98,3 +98,42 @@ def test_headless_json_verification_api(client, db_session):
     # 3. Test non-existent token returns 404 JSON
     missing_resp = client.get(f"/api/v1/verify/{uuid.uuid4()}")
     assert missing_resp.status_code == 404
+
+
+def test_generate_pending_uses_the_organization_design(client, auth_headers, db_session, monkeypatch):
+    """Generate-pending must render with the organization's layout and template,
+    not the shared defaults."""
+    import json
+    from pathlib import Path
+
+    from app import main, models
+
+    if client.get("/organizations/me", headers=auth_headers).json()["organization"] is None:
+        assert client.post("/organizations", json={"name": "Design Org"}, headers=auth_headers).status_code == 200
+    user = db_session.query(models.User).filter(models.User.email == "admin@test.com").first()
+    org = user.organization
+    org.custom_layout = json.dumps({"color": "#123456"})
+    db_session.add(models.Participant(
+        name="Pending Person", email="pending@example.com", status="pending",
+        verify_token="tok-generate-pending", org_id=org.id,
+        attributes_json=json.dumps({"course": "Python"}),
+    ))
+    db_session.commit()
+
+    org_template = Path("org-template-marker.png")
+    monkeypatch.setattr(main, "get_effective_template_path", lambda o: org_template if o and o.id == org.id else None)
+    calls = []
+
+    def fake_generate(**kwargs):
+        calls.append(kwargs)
+        return "certificates/fake.pdf", None
+
+    monkeypatch.setattr(main, "generate_certificate", fake_generate)
+    resp = client.post("/generate-pending", headers=auth_headers)
+    assert resp.status_code == 200
+    assert resp.json()["summary"]["generated"] >= 1
+
+    call = next(c for c in calls if c["verify_token"] == "tok-generate-pending")
+    assert call["layout"]["color"] == "#123456"
+    assert call["template_path"] == org_template
+    assert call["attributes"] == {"course": "Python"}

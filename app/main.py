@@ -2281,10 +2281,28 @@ def generate_pending(db: Session = Depends(get_db), current_user: models.User = 
     total = len(participants)
     generated = 0
     failed = 0
+    # Render with this organization's own design, as the email job does.
+    org = current_user.organization
+    layout = get_effective_layout(org)
+    template_path = get_effective_template_path(org)
 
     for p in participants:
         try:
-            storage_key, legacy_path = generate_certificate(name=p.name, email=p.email, display_name=p.display_name, verify_token=p.verify_token)
+            attrs = None
+            if p.attributes_json:
+                try:
+                    attrs = json.loads(p.attributes_json)
+                except (TypeError, ValueError):
+                    attrs = None
+            storage_key, legacy_path = generate_certificate(
+                name=p.name,
+                email=p.email,
+                display_name=p.display_name,
+                verify_token=p.verify_token,
+                layout=layout,
+                template_path=template_path,
+                attributes=attrs,
+            )
             p.storage_key = storage_key
             p.certificate_file = os.path.basename(legacy_path) if legacy_path else None
             db.commit()
