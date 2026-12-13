@@ -12,7 +12,7 @@ interface NavDef {
 }
 
 const issue: NavDef[] = [
-  { to: "/", label: "Overview", icon: "overview" },
+  { to: "/dashboard", label: "Overview", icon: "overview" },
   { to: "/editor", label: "Design", icon: "studio" },
   { to: "/upload", label: "Import", icon: "import" },
   { to: "/email-queue", label: "Send", icon: "send" },
@@ -60,7 +60,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }, []);
 
   const navItem = (item: NavDef, count?: number) => (
-    <NavLink key={item.to} to={item.to} end={item.to === "/"} className="nav-item">
+    <NavLink key={item.to} to={item.to} end={item.to === "/dashboard"} className="nav-item">
       <Icon name={item.icon} />
       <span>{item.label}</span>
       {count ? (

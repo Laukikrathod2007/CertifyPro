@@ -15,7 +15,7 @@ import { Studio } from "./features/studio/Studio";
 import { WorkspaceProvider } from "./lib/workspace";
 
 const titles: Record<string, string> = {
-  "/": "Overview",
+  "/dashboard": "Overview",
   "/editor": "Design",
   "/upload": "Import",
   "/email-queue": "Send",
@@ -40,8 +40,8 @@ function Gate() {
     );
   }
   if (phase !== "ready") return <AuthScreen />;
-  // /setup is the first-run address; once signed in it has nothing left to do.
-  if (location.pathname === "/setup") return <Navigate to="/" replace />;
+  // /login and /setup are sign-in addresses; once signed in they lead to the dashboard.
+  if (location.pathname === "/setup" || location.pathname === "/login") return <Navigate to="/dashboard" replace />;
   return (
     <WorkspaceProvider>
       <Shell>
@@ -55,7 +55,8 @@ const router = createBrowserRouter([
   {
     element: <Gate />,
     children: [
-      { path: "/", element: <Overview /> },
+      { path: "/dashboard", element: <Overview /> },
+      { path: "/login", element: null },
       { path: "/setup", element: null },
       { path: "/editor", element: <Studio /> },
       { path: "/upload", element: <Import /> },
@@ -63,7 +64,7 @@ const router = createBrowserRouter([
       { path: "/participants", element: <RecipientsList /> },
       { path: "/certificates", element: <Certificates /> },
       { path: "/settings", element: <Settings /> },
-      { path: "*", element: <Navigate to="/" replace /> },
+      { path: "*", element: <Navigate to="/dashboard" replace /> },
     ],
   },
 ]);
