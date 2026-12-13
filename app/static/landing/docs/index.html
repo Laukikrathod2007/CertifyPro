@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Documentation · CertifyPro</title>
+  <meta name="description" content="CertifyPro documentation: design certificates, import attendees, send in bulk, verify with QR codes, and issue from Google Forms or the REST API.">
+  <meta name="theme-color" content="#0d0b0a">
+  <meta property="og:title" content="CertifyPro documentation">
+  <meta property="og:description" content="Design once, send to everyone, verify anywhere. Guides and API reference.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="../assets/img/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" href="../assets/img/favicon-64.png">
+  <link rel="preload" href="../assets/fonts/newsreader-300.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../assets/css/page.css">
+  <link rel="stylesheet" href="../assets/css/docs.css">
+  <script>document.documentElement.classList.add('js')</script>
+</head>
+<body class="docs-body">
+<a class="skip" href="#doc">Skip to content</a>
+
+<header class="nav scrolled" id="nav">
+  <div class="wrap wide">
+    <a class="brand" href="../" aria-label="CertifyPro home"><img src="../assets/img/logo-light-128.png" alt="" width="26" height="26">CertifyPro <span class="brand-tag">Docs</span></a>
+    <label class="docs-search" for="docs-q">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="docs-q" type="search" placeholder="Search the docs" autocomplete="off" aria-label="Search the documentation">
+      <kbd>/</kbd>
+    </label>
+    <div class="nav-right">
+      <a class="nav-mono" href="/docs" target="_blank" rel="noopener">API explorer ↗</a>
+      <a class="signin" href="/">Sign in</a>
+      <a class="btn btn-glow" href="../#access">Request access</a>
+    </div>
+    <button class="menu-btn" type="button" id="docs-menu" aria-expanded="false" aria-controls="docs-side" aria-label="Open the documentation menu"><span></span><span></span></button>
+  </div>
+</header>
+
+<div class="docs wrap wide">
+  <aside class="docs-side" id="docs-side" aria-label="Documentation">
+    <nav>
+      <p class="label">Get started</p>
+      <a href="#overview">Overview</a>
+      <a href="#quickstart">Quickstart</a>
+      <a href="#concepts">Core concepts</a>
+      <p class="label">Guides</p>
+      <a href="#design">Design studio</a>
+      <a href="#import">Importing recipients</a>
+      <a href="#send">Sending</a>
+      <a href="#verify">Verification and claims</a>
+      <a href="#revoke">Revoke and expiry</a>
+      <a href="#forms">Google Forms</a>
+      <a href="#nocode">Zapier, Make, n8n</a>
+      <p class="label">API reference</p>
+      <a href="#api">Authentication</a>
+      <a href="#api-issue">Issue one certificate</a>
+      <a href="#api-batch">Issue in batch</a>
+      <a href="#api-jobs">Job status</a>
+      <a href="#api-verify">Verify a certificate</a>
+      <a href="#api-errors">Errors and limits</a>
+      <p class="label">Operate</p>
+      <a href="#security">Security</a>
+      <a href="#selfhost">Self-hosting</a>
+      <a href="#troubleshoot">Troubleshooting</a>
+      <a href="#changelog">Changelog</a>
+      <a href="#support">Support</a>
+    </nav>
+    <p class="no-results" id="no-results" hidden>Nothing matches that search.</p>
+  </aside>
+
+  <main class="doc" id="doc">
+
+    <section id="overview" class="doc-sec">
+      <p class="label crumb">Get started</p>
+      <h1 class="display">CertifyPro documentation</h1>
+      <p class="doc-lede">CertifyPro turns an attendee list into personal certificates. You design one certificate, import the list, and every person receives a PDF with its own QR code. Anyone who scans the code lands on your verification page and sees whether the certificate is valid, revoked or expired.</p>
+      <div class="cards">
+        <a class="card" href="#quickstart"><span class="label">10 minutes</span><b>Quickstart</b><span>From an empty workspace to a sent batch.</span></a>
+        <a class="card" href="#forms"><span class="label">No code</span><b>Google Forms</b><span>Issue a certificate for every form response.</span></a>
+        <a class="card" href="#api"><span class="label">REST</span><b>API reference</b><span>Issue, poll and verify from your own systems.</span></a>
+      </div>
+      <h3>How a certificate is made</h3>
+      <pre class="flow" aria-label="Flow: template and list are rendered into a PDF with a QR code, emailed, then claimed and verified"><code>  template ──┐
+             ├──▶  render PDF + QR  ──▶  email (PDF + claim link)  ──▶  claim page · LinkedIn
+  CSV/form ──┘          0.25 s                Brevo → Resend → Gmail         │
+                                                                             ▼
+                                         QR scan ──▶  /verify/&lt;id&gt;  ──▶  Valid · Revoked · Expired</code></pre>
+    </section>
+
+    <section id="quickstart" class="doc-sec">
+      <p class="label crumb">Get started</p>
+      <h2 class="display">Quickstart</h2>
+      <p>This walks through a first batch in the dashboard. You need an admin account for your workspace; see <a href="#selfhost">Self-hosting</a> if you run your own server.</p>
+      <ol class="steps">
+        <li><b>Create your workspace.</b> Sign in, then name your organization. Recipients and verifiers see this name as the issuer on every certificate.</li>
+        <li><b>Choose a design.</b> Open <em>Design</em> and pick one of the six built-in templates, or upload a PNG or JPG. Drag the recipient name into place and save the layout.</li>
+        <li><b>Import attendees.</b> Open <em>Import</em> and drop a CSV with a name and an email column. Review the dry run: ready rows, duplicates and rows that need fixing. Then import.</li>
+        <li><b>Write the email.</b> Open <em>Send</em>, set the subject and message. The preview shows exactly what the first recipient receives.</li>
+        <li><b>Send the batch.</b> Sending runs on the server. You can close the tab; progress, failures and retries stay on the <em>Send</em> and <em>Overview</em> screens.</li>
+      </ol>
+      <div class="note"><b>Tip.</b> Use <em>Preview PDF</em> in the studio with the longest name in your list before you send. Long names shrink automatically, but it is worth a look.</div>
+    </section>
+
+    <section id="concepts" class="doc-sec">
+      <p class="label crumb">Get started</p>
+      <h2 class="display">Core concepts</h2>
+      <h3>Workspace</h3>
+      <p>A workspace is one organization: its admin, template, layout, recipients and API keys. Every query is scoped to the organization, so one workspace never sees another's data. Each workspace currently has one admin account.</p>
+      <h3>Recipient</h3>
+      <p>One person on a certificate. A recipient has a name (and optionally a different display name printed on the certificate), an email, an optional backup email, an optional event label and a unique certificate ID. The certificate ID is a UUID and appears in the QR code and every public link.</p>
+      <h3>Stages</h3>
+      <p>The dashboard shows where each certificate stands. A recipient is in exactly one stage at a time.</p>
+      <div class="tbl-scroll"><table class="dtable">
+        <thead><tr><th>Stage</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><span class="tag dim">Not sent yet</span></td><td>Imported, waiting for the next send.</td></tr>
+          <tr><td><span class="tag ok">Delivered</span></td><td>The email was accepted by the provider, or by the backup address.</td></tr>
+          <tr><td><span class="tag warn">Opened</span></td><td>The recipient's mail client loaded the email.</td></tr>
+          <tr><td><span class="tag warn">Claimed</span></td><td>The recipient opened their claim page.</td></tr>
+          <tr><td><span class="tag bad">Send failed</span></td><td>Every attempt failed. The error is kept and the send can be retried.</td></tr>
+          <tr><td><span class="tag bad">Revoked</span></td><td>You withdrew it. The verify page says “Revoked”.</td></tr>
+          <tr><td><span class="tag dim">Expired</span></td><td>Its expiry date has passed. The verify page says “Expired”.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="design" class="doc-sec">
+      <p class="label crumb">Guides</p>
+      <h2 class="display">Design studio</h2>
+      <p>The studio has two tabs. <em>Template</em> sets the background image; <em>Layout</em> places the text on it.</p>
+      <h3>Templates</h3>
+      <p>Six designs are built in: Participation (Minimal, Dark), Achievement (Gold), Course Completion (Blue), Appreciation (Green) and Internship (Corporate). To use your own, upload a PNG or JPG of up to 10 MB. A landscape image at 1920 × 1357 px matches the built-in proportions and prints sharply.</p>
+      <h3>Layout</h3>
+      <p>Positions are stored as ratios of the template, so the same layout works at any image size. <code>x</code> is the centre of the text and <code>y</code> its baseline, both from 0 to 1. Font size is a ratio of the template's width.</p>
+      <div class="code"><div class="code-head"><span>layout.json</span><button class="copy" type="button">Copy</button></div><pre><code>{
+  "name_x": 0.5,          <span class="c">// centre of the name, from the left</span>
+  "name_y": 0.48,         <span class="c">// baseline, from the top</span>
+  "font_size": 0.047,     <span class="c">// 4.7% of the template width</span>
+  "font_family": "Helvetica-Bold",
+  "color": "#1A1A1A",
+  "max_width": 0.75,      <span class="c">// longer names shrink to fit</span>
+  "extra_fields": [
+    { "id": "certificate_title", "x": 0.5, "y": 0.38, "font_size": 0.024, "default_value": "Orbit 2026" }
+  ]
+}</code></pre></div>
+      <ul class="bul">
+        <li><b>Fonts:</b> Helvetica, Times and Courier, each in regular and bold. These are the PDF core fonts, so the text stays sharp and searchable.</li>
+        <li><b>Auto-shrink:</b> a name wider than <code>max_width</code> is reduced 1 pt at a time until it fits, down to 10 pt.</li>
+        <li><b>Extra lines:</b> event title, issue date and issuer name, each placed, coloured and toggled on its own.</li>
+        <li><b>QR code:</b> added to every PDF in the bottom-right corner, 11% of the short side, with “Scan to verify” under it.</li>
+      </ul>
+      <div class="note warn"><b>Saving re-renders.</b> When you save a layout, every certificate that already has a PDF is rendered again with the new layout. At about a quarter of a second each, 400 certificates take under two minutes.</div>
+    </section>
+
+    <section id="import" class="doc-sec">
+      <p class="label crumb">Guides</p>
+      <h2 class="display">Importing recipients</h2>
+      <p>Import from a CSV file or a Google Sheet. Nothing is saved until you have seen the dry run and confirmed it.</p>
+      <h3>CSV format</h3>
+      <div class="code"><div class="code-head"><span>attendees.csv</span><button class="copy" type="button">Copy</button></div><pre><code>name,email,display_name,backup_email
+Laukik Rathod,laukik.rathod@example.org,,
+Aayush Deshpande,aayush.d@example.org,Dr. Aayush Deshpande,team.lead@example.org</code></pre></div>
+      <p>Headers are matched without regard to case, and common names are recognised:</p>
+      <div class="tbl-scroll"><table class="dtable">
+        <thead><tr><th>Field</th><th>Accepted headers</th><th>Required</th></tr></thead>
+        <tbody>
+          <tr><td>Name</td><td><code>name</code>, <code>full name</code>, <code>recipient</code>, <code>participant name</code></td><td>Yes</td></tr>
+          <tr><td>Email</td><td><code>email</code>, <code>e-mail</code>, <code>email address</code></td><td>Yes</td></tr>
+          <tr><td>Printed name</td><td><code>display_name</code></td><td>No, defaults to the name</td></tr>
+          <tr><td>Backup email</td><td><code>backup_email</code></td><td>No</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Dry run and duplicates</h3>
+      <ul class="bul">
+        <li><b>Ready</b> rows have a name and a valid email.</li>
+        <li><b>Already listed</b> rows repeat an email from earlier in the file or from your existing recipients. They are skipped, so nobody receives two certificates.</li>
+        <li><b>Need fixing</b> rows are missing a name or have an invalid email; the dry run says which and why.</li>
+      </ul>
+      <h3>Google Sheets</h3>
+      <p>Paste the sheet's link in <em>Import → Google Sheet</em>. The sheet must be shared as “Anyone with the link can view”. Response sheets from Google Forms work as they are. The same dry run is shown before anything is imported.</p>
+    </section>
+
+    <section id="send" class="doc-sec">
+      <p class="label crumb">Guides</p>
+      <h2 class="display">Sending</h2>
+      <p>A send emails every recipient who has not been sent yet. Each email carries the PDF, a personal claim link, and your subject and message. “Dear <em>name</em>,” is added above your message.</p>
+      <h3>Providers and daily limits</h3>
+      <p>CertifyPro uses the providers you configure, in order, and moves to the next one when a daily limit is reached:</p>
+      <div class="tbl-scroll"><table class="dtable">
+        <thead><tr><th>Order</th><th>Provider</th><th>Free daily limit</th><th>Setting</th></tr></thead>
+        <tbody>
+          <tr><td>First</td><td>Brevo</td><td class="num">300</td><td><code>BREVO_API_KEY</code></td></tr>
+          <tr><td>Then</td><td>Resend</td><td class="num">100</td><td><code>RESEND_API_KEY</code></td></tr>
+          <tr><td>Fallback</td><td>Gmail SMTP</td><td>Gmail's own limits</td><td><code>SENDER_EMAIL</code>, <code>APP_PASSWORD</code></td></tr>
+        </tbody>
+      </table></div>
+      <h3>Background jobs</h3>
+      <p>Sends run as durable jobs stored in the database, so a send continues if you close the browser, and a restarted server resumes it. Only one send runs per organization at a time.</p>
+      <h3>Failures, retries and backup addresses</h3>
+      <ul class="bul">
+        <li>A failed recipient keeps its error message and can be retried in one click from <em>Send</em>.</li>
+        <li>If a recipient has a <code>backup_email</code> and the main address fails, the certificate goes to the backup and the status reads “Sent to backup”.</li>
+        <li>Opens are recorded with a tracking pixel. Some mail apps block images and some pre-load them, so treat open rates as an estimate. Claims are exact.</li>
+      </ul>
+    </section>
+
+    <section id="verify" class="doc-sec">
+      <p class="label crumb">Guides</p>
+      <h2 class="display">Verification and claims</h2>
+      <p>Every certificate has two public pages, both keyed by its certificate ID.</p>
+      <div class="two">
+        <div class="card static"><span class="label">/verify/&lt;id&gt;</span><b>Verify page</b><span>What the QR code opens. Shows the recipient, event, issuer and issue date, and one of four answers: Valid, Revoked, Expired or Not found.</span></div>
+        <div class="card static"><span class="label">/claim/&lt;id&gt;</span><b>Claim page</b><span>The recipient's own link from the email. Download the PDF or a PNG, copy the verify link, or add the certificate to LinkedIn with the form already filled in.</span></div>
+      </div>
+      <p>The answer always comes from your records at the moment of the scan. An edited copy of a PDF still points at the original ID, so the page shows the real name and status, not the edited one.</p>
+    </section>
+
+    <section id="revoke" class="doc-sec">
+      <p class="label crumb">Guides</p>
+      <h2 class="display">Revoke and expiry</h2>
+      <ul class="bul">
+        <li><b>Revoke</b> a certificate from <em>Certificates</em> or the recipient's panel. The PDF still exists, but every scan shows “Revoked” from that moment. <b>Restore</b> undoes it.</li>
+        <li><b>Expiry</b> is set per certificate. After the date passes, the verify page shows “Expired”. Use it for licences and yearly courses.</li>
+        <li><b>Fixing a mistake:</b> revoke the wrong certificate, correct the details, and issue a new one. The old QR code keeps saying “Revoked”.</li>
+      </ul>
+    </section>
+
+    <section id="forms" class="doc-sec">
+      <p class="label crumb">Guides</p>
+      <h2 class="display">Google Forms</h2>
+      <p>Issue a certificate for each form response, usually 5 to 15 seconds after the attendee submits. The connector is a short Apps Script that runs in your Google account and calls the CertifyPro API.</p>
+      <ol class="steps">
+        <li><b>Create an API key.</b> In the dashboard, open <em>Settings → API keys</em> and create one. Copy it; it is shown only once.</li>
+        <li><b>Add the script.</b> Open the form's response spreadsheet, choose <em>Extensions → Apps Script</em>, and paste <a href="/integration-assets/google-forms.gs">the CertifyPro script</a>.</li>
+        <li><b>Store the settings.</b> In <em>Project Settings → Script Properties</em>, add <code>CERTIFYPRO_API_BASE</code> (your CertifyPro address) and <code>CERTIFYPRO_API_KEY</code>.</li>
+        <li><b>Match your questions.</b> Edit <code>FIELD_NAME</code>, <code>FIELD_EMAIL</code> and the optional fields to the exact titles of your form questions.</li>
+        <li><b>Turn it on.</b> Add a trigger: function <code>onFormSubmit</code>, event source <em>From spreadsheet</em>, event type <em>On form submit</em>.</li>
+      </ol>
+      <div class="note">The script uses the response row as its idempotency key, so a retried trigger never issues a second certificate.</div>
+    </section>
+
+    <section id="nocode" class="doc-sec">
+      <p class="label crumb">Guides</p>
+      <h2 class="display">Zapier, Make and n8n</h2>
+      <p>Any tool that can send an HTTP request can issue certificates: Zapier, Make, n8n, Power Automate, or an LMS or CRM webhook. Add an HTTP action with this shape and map your fields into the body. Keep the API key in the tool's secret or header settings, never in a URL.</p>
+      <div class="code"><div class="code-head"><span>HTTP action</span><button class="copy" type="button">Copy</button></div><pre><code>POST https://your-certifypro.example/api/v1/credentials
+Content-Type: application/json
+X-API-Key: cp_live_…
+Idempotency-Key: {{source_record_id}}
+
+{ "name": "{{full_name}}", "email": "{{email}}", "event_name": "Foundations course" }</code></pre></div>
+    </section>
+
+    <section id="api" class="doc-sec">
+      <p class="label crumb">API reference</p>
+      <h2 class="display">Authentication</h2>
+      <p>The API is served from your CertifyPro address. Send your key in the <code>X-API-Key</code> header. Keys start with <code>cp_live_</code>, are created and revoked in <em>Settings → API keys</em> (up to 10 active), and are stored only as SHA-256 hashes, so a lost key cannot be recovered, only replaced.</p>
+      <div class="tbl-scroll"><table class="dtable">
+        <thead><tr><th>Method</th><th>Path</th><th>Auth</th><th>Purpose</th></tr></thead>
+        <tbody>
+          <tr><td><span class="verb post">POST</span></td><td><code>/api/v1/credentials</code></td><td>API key</td><td>Issue and send one certificate</td></tr>
+          <tr><td><span class="verb post">POST</span></td><td><code>/api/v1/credentials/batch</code></td><td>API key</td><td>Import up to 500 recipients</td></tr>
+          <tr><td><span class="verb get">GET</span></td><td><code>/api/v1/jobs/{job_id}</code></td><td>API key</td><td>Delivery progress of a job</td></tr>
+          <tr><td><span class="verb get">GET</span></td><td><code>/api/v1/verify/{id}</code></td><td>None</td><td>Public status of a certificate</td></tr>
+        </tbody>
+      </table></div>
+      <p>The interactive explorer with every endpoint and schema is at <a href="/docs" target="_blank" rel="noopener">/docs</a> on your server.</p>
+    </section>
+
+    <section id="api-issue" class="doc-sec">
+      <p class="label crumb">API reference</p>
+      <h2 class="display"><span class="verb post">POST</span> Issue one certificate</h2>
+      <p>Creates a recipient, renders the certificate and queues the email. Returns <code>202 Accepted</code> once the request is stored durably.</p>
+      <h3>Headers</h3>
+      <dl class="params">
+        <dt><code>X-API-Key</code><span>required</span></dt><dd>Your integration key.</dd>
+        <dt><code>Idempotency-Key</code><span>required</span></dt><dd>A stable ID from the source event, up to 200 characters. Repeating it returns the original result instead of issuing again.</dd>
+      </dl>
+      <h3>Body</h3>
+      <dl class="params">
+        <dt><code>name</code><span>string, required</span></dt><dd>Recipient's name, up to 255 characters.</dd>
+        <dt><code>email</code><span>string, required</span></dt><dd>Where the certificate is sent.</dd>
+        <dt><code>display_name</code><span>string</span></dt><dd>The name printed on the certificate, if different.</dd>
+        <dt><code>backup_email</code><span>string</span></dt><dd>Used if the main address fails.</dd>
+        <dt><code>event_name</code><span>string</span></dt><dd>Event label shown on the verify page and used in analytics.</dd>
+        <dt><code>attributes</code><span>object</span></dt><dd>Values for extra layout fields, keyed by field ID.</dd>
+      </dl>
+      <div class="code tabs" data-tabs>
+        <div class="code-head"><div role="tablist"><button role="tab" aria-selected="true">cURL</button><button role="tab" aria-selected="false">JavaScript</button><button role="tab" aria-selected="false">Python</button></div><button class="copy" type="button">Copy</button></div>
+<pre data-tab="0"><code>curl -X POST https://your-certifypro.example/api/v1/credentials \
+  -H "X-API-Key: $CERTIFYPRO_API_KEY" \
+  -H "Idempotency-Key: form-response-1042" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Laukik Rathod", "email": "laukik.rathod@example.org", "event_name": "Orbit 2026"}'</code></pre>
+<pre data-tab="1" hidden><code>const res = await fetch("https://your-certifypro.example/api/v1/credentials", {
+  method: "POST",
+  headers: {
+    "X-API-Key": process.env.CERTIFYPRO_API_KEY,
+    "Idempotency-Key": "form-response-1042",
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({ name: "Laukik Rathod", email: "laukik.rathod@example.org", event_name: "Orbit 2026" }),
+});
+const { job_id } = await res.json();</code></pre>
+<pre data-tab="2" hidden><code>import os, requests
+
+res = requests.post(
+    "https://your-certifypro.example/api/v1/credentials",
+    headers={
+        "X-API-Key": os.environ["CERTIFYPRO_API_KEY"],
+        "Idempotency-Key": "form-response-1042",
+    },
+    json={"name": "Laukik Rathod", "email": "laukik.rathod@example.org", "event_name": "Orbit 2026"},
+    timeout=30,
+)
+job_id = res.json()["job_id"]</code></pre>
+      </div>
+      <div class="code"><div class="code-head"><span>202 Accepted</span><button class="copy" type="button">Copy</button></div><pre><code>{
+  "accepted": true,
+  "duplicate": false,
+  "participant_id": 1042,
+  "job_id": "8f8b66e3-2e0f-48d6-9812-321a6039535f"
+}</code></pre></div>
+    </section>
+
+    <section id="api-batch" class="doc-sec">
+      <p class="label crumb">API reference</p>
+      <h2 class="display"><span class="verb post">POST</span> Issue in batch</h2>
+      <p>Imports up to 500 recipients in one request. Emails already on your list, or repeated in the request, are skipped. Set <code>auto_dispatch</code> to send straight away.</p>
+      <dl class="params">
+        <dt><code>participants</code><span>array, 1–500</span></dt><dd>Each item takes the same fields as a single issue. <code>email</code> may be omitted to generate a certificate for offline hand-out.</dd>
+        <dt><code>auto_generate</code><span>boolean, default true</span></dt><dd>Render the PDFs immediately.</dd>
+        <dt><code>auto_dispatch</code><span>boolean, default false</span></dt><dd>Queue an email job for the new recipients.</dd>
+        <dt><code>subject</code>, <code>message_body</code><span>string</span></dt><dd>Email text when <code>auto_dispatch</code> is true.</dd>
+      </dl>
+      <div class="code"><div class="code-head"><span>202 Accepted</span><button class="copy" type="button">Copy</button></div><pre><code>{
+  "accepted": true,
+  "summary": {
+    "total_submitted": 480, "ingested": 471, "duplicates_skipped": 7, "invalid": 2,
+    "generated": 471, "auto_dispatched": true, "dispatch_job_id": "c0a1…"
+  },
+  "participant_ids": [1043, 1044, …]
+}</code></pre></div>
+    </section>
+
+    <section id="api-jobs" class="doc-sec">
+      <p class="label crumb">API reference</p>
+      <h2 class="display"><span class="verb get">GET</span> Job status</h2>
+      <p>Poll a job returned by an issue call. <code>done</code> is true once the job has completed or failed.</p>
+      <div class="code"><div class="code-head"><span>200 OK</span><button class="copy" type="button">Copy</button></div><pre><code>{
+  "job_id": "8f8b66e3-2e0f-48d6-9812-321a6039535f",
+  "status": "running",       <span class="c">// queued · running · completed · failed</span>
+  "done": false,
+  "total": 480, "sent": 245, "failed": 2, "skipped": 0,
+  "last_error": null,
+  "created_at": 1765432100.0
+}</code></pre></div>
+    </section>
+
+    <section id="api-verify" class="doc-sec">
+      <p class="label crumb">API reference</p>
+      <h2 class="display"><span class="verb get">GET</span> Verify a certificate</h2>
+      <p>Public and unauthenticated. Returns the same answer as the verify page, as JSON, for apps and verification services. An unknown ID returns <code>404</code>.</p>
+      <div class="code"><div class="code-head"><span>GET /api/v1/verify/e4b37fc9-42b4-4b47-9753-f72535071192</span><button class="copy" type="button">Copy</button></div><pre><code>{
+  "valid": true,
+  "status": "verified",        <span class="c">// verified · revoked · expired</span>
+  "status_label": "Certificate Verified",
+  "recipient": { "name": "Laukik Rathod", "display_name": "Laukik Rathod" },
+  "credential": {
+    "event_name": "Orbit 2026",
+    "issued_at": "2026-03-14T18:12:00",
+    "expires_at": null,
+    "is_revoked": false,
+    "is_expired": false
+  },
+  "issuer": { "name": "Lumen Tech Society", "website": "https://…" },
+  "links": { "verify_url": "…", "claim_url": "…", "download_pdf_url": "…", "linkedin_add_profile_url": "…" }
+}</code></pre></div>
+    </section>
+
+    <section id="api-errors" class="doc-sec">
+      <p class="label crumb">API reference</p>
+      <h2 class="display">Errors and limits</h2>
+      <div class="tbl-scroll"><table class="dtable">
+        <thead><tr><th>Status</th><th>When</th><th>What to do</th></tr></thead>
+        <tbody>
+          <tr><td><code>401</code></td><td>The key is missing, invalid or revoked.</td><td>Check the header; create a new key if needed.</td></tr>
+          <tr><td><code>409</code></td><td>Another send is running for your organization.</td><td>Wait for <code>Retry-After</code> (10 s) and retry with the same <code>Idempotency-Key</code>.</td></tr>
+          <tr><td><code>422</code></td><td>The body failed validation, for example a missing email.</td><td>Fix the request. Don't retry unchanged.</td></tr>
+          <tr><td><code>429</code></td><td>More than 120 requests in a minute on one key.</td><td>Retry in the next minute.</td></tr>
+        </tbody>
+      </table></div>
+      <p>Errors return a JSON body with a <code>detail</code> field describing the problem.</p>
+    </section>
+
+    <section id="security" class="doc-sec">
+      <p class="label crumb">Operate</p>
+      <h2 class="display">Security</h2>
+      <ul class="bul">
+        <li><b>Isolation:</b> recipients, templates, jobs and keys are scoped to one organization in every query.</li>
+        <li><b>Credentials:</b> passwords are hashed with bcrypt; API keys are stored only as SHA-256 hashes and shown once.</li>
+        <li><b>Files:</b> PDFs are stored privately. With cloud storage, downloads use signed links that expire after an hour.</li>
+        <li><b>Headers:</b> every response carries a Content Security Policy, <code>X-Frame-Options: DENY</code> and, in production, HSTS.</li>
+        <li><b>First admin:</b> in production, the first account can only be created with a one-time <code>BOOTSTRAP_ADMIN_TOKEN</code>.</li>
+      </ul>
+    </section>
+
+    <section id="selfhost" class="doc-sec">
+      <p class="label crumb">Operate</p>
+      <h2 class="display">Self-hosting</h2>
+      <p>CertifyPro is a FastAPI application with a React dashboard. It runs on Python 3.11 with SQLite for development and PostgreSQL in production.</p>
+      <div class="code"><div class="code-head"><span>terminal</span><button class="copy" type="button">Copy</button></div><pre><code>pip install -r requirements.txt
+cd frontend &amp;&amp; npm install &amp;&amp; npm run build &amp;&amp; cd ..
+alembic upgrade head
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000</code></pre></div>
+      <h3>Environment</h3>
+      <div class="tbl-scroll"><table class="dtable">
+        <thead><tr><th>Variable</th><th>Purpose</th></tr></thead>
+        <tbody>
+          <tr><td><code>SECRET_KEY</code></td><td>Signs sign-in tokens. Changing it signs everyone out.</td></tr>
+          <tr><td><code>VERIFY_BASE_URL</code></td><td>Public address used in QR codes and claim links. Must be reachable by recipients.</td></tr>
+          <tr><td><code>ENVIRONMENT</code></td><td>Set to <code>production</code> to enforce strong secrets and PostgreSQL.</td></tr>
+          <tr><td><code>DATABASE_URL</code></td><td>PostgreSQL connection string. Empty means local SQLite.</td></tr>
+          <tr><td><code>CERTIFYPRO_DATA_DIR</code></td><td>Persistent folder for templates, layouts and PDFs.</td></tr>
+          <tr><td><code>BOOTSTRAP_ADMIN_TOKEN</code></td><td>One-time token for creating the first admin in production.</td></tr>
+          <tr><td><code>BREVO_API_KEY</code>, <code>RESEND_API_KEY</code></td><td>Email providers, used in that order.</td></tr>
+          <tr><td><code>SENDER_EMAIL</code>, <code>APP_PASSWORD</code></td><td>Gmail SMTP fallback.</td></tr>
+          <tr><td><code>STORAGE_BACKEND</code>, <code>R2_*</code></td><td>Store PDFs in Cloudflare R2 instead of the local disk.</td></tr>
+        </tbody>
+      </table></div>
+      <div class="note warn"><b>Run one worker.</b> Sends are scheduled inside the application process, so run a single Uvicorn worker per data folder until the worker is moved to a separate queue.</div>
+    </section>
+
+    <section id="troubleshoot" class="doc-sec">
+      <p class="label crumb">Operate</p>
+      <h2 class="display">Troubleshooting</h2>
+      <div class="qa">
+        <details><summary>Emails are not arriving<span class="pm"></span></summary><p class="ans">Open <em>Send</em> and check the daily limits panel and the failed list; each failure keeps the provider's error. Check spam folders, and that at least one provider is configured.</p></details>
+        <details><summary>The QR code opens localhost<span class="pm"></span></summary><p class="ans"><code>VERIFY_BASE_URL</code> is still the development address. Set it to your public address and re-render by saving the layout once.</p></details>
+        <details><summary>A name is too small on the certificate<span class="pm"></span></summary><p class="ans">The name shrank to fit <code>max_width</code>. Widen the maximum width in the studio, or set a shorter <code>display_name</code> for that person.</p></details>
+        <details><summary>The import says “Already listed”<span class="pm"></span></summary><p class="ans">That email already exists in your workspace or earlier in the same file. Each email gets one certificate per workspace. To issue again, revoke and reissue, or delete the old recipient first.</p></details>
+        <details><summary>The API returns 409<span class="pm"></span></summary><p class="ans">A send is already running for your organization. Wait about 10 seconds and retry with the same <code>Idempotency-Key</code>; you won't create a duplicate.</p></details>
+      </div>
+    </section>
+
+    <section id="changelog" class="doc-sec">
+      <p class="label crumb">Operate</p>
+      <h2 class="display">Changelog</h2>
+      <div class="log-list">
+        <div><span class="label">v1.0 · 2026</span><b>First public release</b><p>Design studio with six templates, CSV and Google Sheets import with a dry run, background sending across Brevo, Resend and Gmail, verify and claim pages, revoke and expiry, Google Forms connector and the REST API.</p></div>
+        <div><span class="label">Next</span><b>On the way</b><p>Team members and roles, outbound webhooks and custom fonts on templates.</p></div>
+      </div>
+    </section>
+
+    <section id="support" class="doc-sec">
+      <p class="label crumb">Operate</p>
+      <h2 class="display">Support</h2>
+      <p>CertifyPro is built and supported by Laukik Rathod. For help with a rollout, a bug or the API, send a message on <a href="https://www.linkedin.com/in/laukik-rathod-182337311/" target="_blank" rel="noopener">LinkedIn</a>; code and issues live on <a href="https://github.com/Laukikrathod2007" target="_blank" rel="noopener">GitHub</a>.</p>
+      <div class="doc-end">
+        <p>Planning a large rollout?</p>
+        <a class="btn btn-light" href="https://www.linkedin.com/in/laukik-rathod-182337311/" target="_blank" rel="noopener">Message on LinkedIn <span class="chev" aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+  </main>
+
+  <aside class="docs-toc" aria-label="On this page">
+    <p class="label">On this page</p>
+    <nav id="toc"></nav>
+  </aside>
+</div>
+
+<footer class="foot docs-foot">
+  <div class="wrap wide foot-base"><span class="label">© 2026 CertifyPro</span><span class="label"><a href="../">Home</a> · <a href="/docs">API explorer</a> · <a href="../privacy/">Privacy</a> · <a href="https://github.com/Laukikrathod2007" target="_blank" rel="noopener">GitHub</a> · <a href="https://www.linkedin.com/in/laukik-rathod-182337311/" target="_blank" rel="noopener">LinkedIn</a> · <a href="/">Sign in</a></span></div>
+</footer>
+
+<script src="../assets/js/docs.js" defer></script>
+</body>
+</html>
