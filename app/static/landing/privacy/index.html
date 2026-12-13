@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy · CertifyPro</title>
+  <meta name="description" content="How CertifyPro handles organizer and recipient data: what is stored, who receives it, how long it is kept, and your choices.">
+  <meta name="theme-color" content="#0d0b0a">
+  <link rel="icon" type="image/png" href="../assets/img/favicon-64.png">
+  <link rel="preload" href="../assets/fonts/newsreader-300.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../assets/css/page.css">
+  <link rel="stylesheet" href="../assets/css/docs.css">
+</head>
+<body class="docs-body">
+<a class="skip" href="#doc">Skip to content</a>
+
+<header class="nav scrolled" id="nav">
+  <div class="wrap wide">
+    <a class="brand" href="../" aria-label="CertifyPro home"><img src="../assets/img/logo-light-128.png" alt="" width="26" height="26">CertifyPro</a>
+    <span class="spacer" style="flex:1"></span>
+    <div class="nav-right">
+      <a class="nav-mono" href="../docs/">Docs</a>
+      <a class="signin" href="/">Sign in</a>
+      <a class="btn btn-glow" href="../#contact">Contact</a>
+    </div>
+  </div>
+</header>
+
+<div class="wrap legal">
+  <main class="doc" id="doc">
+    <p class="label crumb">Legal</p>
+    <h1 class="display">Privacy</h1>
+    <p class="doc-lede">CertifyPro issues certificates and lets anyone check them. That means it handles two groups of people's data: the <b>organizers</b> who use it, and the <b>recipients</b> they send certificates to. This page says what is stored, who sees it, and how to have it removed. Last updated December 2026.</p>
+
+    <h2 class="display">Who is responsible</h2>
+    <p>A recipient's data is added by the organization that issues their certificate. That organization decides who gets a certificate and why, so it is the one responsible for that data. CertifyPro is the service it uses to store, render and send it, and handles the data only to provide that service.</p>
+    <p>CertifyPro is built and operated by Laukik Rathod. Questions about this page, or requests about data held on a CertifyPro server, can be sent on <a href="https://www.linkedin.com/in/laukik-rathod-182337311/" target="_blank" rel="noopener">LinkedIn</a>.</p>
+
+    <h2 class="display">What is stored</h2>
+    <h3>About organizers</h3>
+    <ul class="bul">
+      <li>Name and email address of the admin account.</li>
+      <li>A password, stored only as a bcrypt hash. It can't be read back.</li>
+      <li>The organization's name, short name and website.</li>
+      <li>API keys, stored only as SHA-256 hashes. The full key is shown once when it is created.</li>
+      <li>The templates and layout the organization uploads or chooses.</li>
+    </ul>
+    <h3>About recipients</h3>
+    <ul class="bul">
+      <li>Name, optional printed name, email address and optional backup email, as imported by the organizer.</li>
+      <li>The event label, any extra fields the organizer adds, and the certificate's expiry date.</li>
+      <li>A unique certificate ID, the generated PDF, and whether the certificate is valid, revoked or expired.</li>
+      <li>Delivery records: when each email was sent, how many attempts were made, and any error returned.</li>
+      <li>When the email was opened and when the claim page was opened (see <a href="#tracking">Tracking</a>).</li>
+    </ul>
+
+    <h2 class="display">What is public</h2>
+    <p>Anyone who has a certificate's link or QR code can open its verify page. That page shows the recipient's name, the event, the issuing organization and date, and the status. Nothing else about the recipient is shown: not the email address, not the delivery history. Certificate IDs are long random values and are not listed anywhere, so a page can't be found without its link.</p>
+    <p>The claim page, sent in the recipient's email, additionally offers the PDF, a PNG and an "Add to LinkedIn" shortcut. Treat the claim link like the certificate itself.</p>
+
+    <h2 class="display" id="tracking">Tracking</h2>
+    <p>Each email contains a one-pixel image that records the first time the email is opened. Some mail apps block images and some load them in advance, so open counts are an estimate. The claim page records when it is opened. There are no advertising trackers, analytics scripts or third-party cookies on the CertifyPro website or in the app. The sign-in session is kept in your browser's local storage until you sign out.</p>
+
+    <h2 class="display">Who receives data</h2>
+    <p>Data leaves the CertifyPro server only to do what the organizer asked:</p>
+    <div class="tbl-scroll"><table class="dtable">
+      <thead><tr><th>Recipient of the data</th><th>Why</th><th>What</th></tr></thead>
+      <tbody>
+        <tr><td>Email providers: Brevo, Resend, or the organization's own Gmail account</td><td>To deliver the certificate email</td><td>The recipient's name and email address, the message and the PDF</td></tr>
+        <tr><td>Cloud storage, if the operator turns it on (Cloudflare R2)</td><td>To store generated PDFs</td><td>PDF files, kept private and served by links that expire after an hour</td></tr>
+        <tr><td>Google, when an organizer imports a Google Sheet or uses Google Forms</td><td>To read the sheet or receive the form response</td><td>Only what the organizer links or submits</td></tr>
+        <tr><td>LinkedIn, when a recipient chooses "Add to LinkedIn"</td><td>To pre-fill their profile form</td><td>The certificate name, issuer, date and verify link, sent from the recipient's own browser</td></tr>
+      </tbody>
+    </table></div>
+    <p>Data is not sold, and is not shared for advertising.</p>
+
+    <h2 class="display">How long it is kept</h2>
+    <p>Recipient records and PDFs are kept until the organizer deletes them. An organizer can delete every recipient and PDF at once from Settings; deleted certificates then show "Not found" when scanned. Revoking a certificate keeps the record but marks it revoked, so the verify page can say so. Email delivery logs are kept with the recipient record and are removed with it.</p>
+
+    <h2 class="display">Security</h2>
+    <p>Each organization's data is separated from every other organization's in every query. PDFs are stored privately. Responses carry security headers, and production servers send traffic over HTTPS. Passwords and API keys are hashed. No system is perfectly secure, and the operator of a server is responsible for keeping its environment, backups and credentials safe.</p>
+
+    <h2 class="display">Your choices</h2>
+    <ul class="bul">
+      <li><b>If you received a certificate</b> and want to see, correct or remove your data, ask the organization that sent it. It can edit, revoke or delete your record. You can also contact CertifyPro using the details above and we will pass the request on.</li>
+      <li><b>If you are an organizer</b>, you can export all PDFs from Certificates, delete recipients one by one or all at once, revoke API keys, and ask for your workspace to be removed.</li>
+      <li><b>Children:</b> CertifyPro is meant for organizers who are adults. Organizers who issue certificates to minors should have the permission they need to share those names.</li>
+    </ul>
+
+    <h2 class="display">Changes</h2>
+    <p>If this page changes in a way that matters, the date at the top will change and the <a href="../docs/#changelog">changelog</a> will say so.</p>
+
+    <div class="doc-end">
+      <p>A question about your data?</p>
+      <a class="btn btn-light" href="https://www.linkedin.com/in/laukik-rathod-182337311/" target="_blank" rel="noopener">Message on LinkedIn <span class="chev" aria-hidden="true">↗</span></a>
+    </div>
+  </main>
+</div>
+
+<footer class="foot docs-foot">
+  <div class="wrap wide foot-base"><span class="label">© 2026 CertifyPro</span><span class="label"><a href="../">Home</a> · <a href="../docs/">Docs</a> · <a href="https://github.com/Laukikrathod2007" target="_blank" rel="noopener">GitHub</a> · <a href="/">Sign in</a></span></div>
+</footer>
+</body>
+</html>
