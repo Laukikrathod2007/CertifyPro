@@ -71,7 +71,12 @@ LOGIN_BY_IP = RateLimiter(limit=30, window=15 * 60)
 # Every signup attempt, successful or not.
 REGISTER_BY_IP = RateLimiter(limit=5, window=60 * 60)
 
-ALL_LIMITERS = (LOGIN_BY_ACCOUNT, LOGIN_BY_IP, REGISTER_BY_IP)
+# Password-reset requests: every request counts, known account or not, so the limit
+# cannot be used to find out which emails have accounts.
+FORGOT_BY_ACCOUNT = RateLimiter(limit=3, window=60 * 60)
+FORGOT_BY_IP = RateLimiter(limit=10, window=60 * 60)
+
+ALL_LIMITERS = (LOGIN_BY_ACCOUNT, LOGIN_BY_IP, REGISTER_BY_IP, FORGOT_BY_ACCOUNT, FORGOT_BY_IP)
 
 
 def reset_all() -> None:
