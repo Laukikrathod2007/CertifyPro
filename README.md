@@ -14,6 +14,20 @@ Anyone who scans the code sees, on your page, that it is real.
 
 [**Live site: certifypro.cv**](https://certifypro.cv) · [Watch the trailer](docs/media/CertifyPro_trailer.mp4) · [Runbook](docs/RUNBOOK.md)
 
+<a href="https://certifypro.cv"><img alt="Live" src="https://img.shields.io/badge/live-certifypro.cv-ffc86b?style=for-the-badge&labelColor=0d0b0a"></a>
+<a href="https://github.com/Laukikrathod2007/CertifyPro/actions"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Laukikrathod2007/CertifyPro/ci.yml?branch=main&style=for-the-badge&label=CI&labelColor=0d0b0a"></a>
+<a href="https://github.com/Laukikrathod2007/CertifyPro/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Laukikrathod2007/CertifyPro?style=for-the-badge&labelColor=0d0b0a"></a>
+
+<br><br>
+
+<img alt="Python" src="https://img.shields.io/badge/PYTHON-3776AB?style=for-the-badge&logo=python&logoColor=white">
+<img alt="FastAPI" src="https://img.shields.io/badge/FASTAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white">
+<img alt="React" src="https://img.shields.io/badge/REACT-20232A?style=for-the-badge&logo=react&logoColor=61DAFB">
+<img alt="TypeScript" src="https://img.shields.io/badge/TYPESCRIPT-3178C6?style=for-the-badge&logo=typescript&logoColor=white">
+<img alt="Vite" src="https://img.shields.io/badge/VITE-646CFF?style=for-the-badge&logo=vite&logoColor=white">
+<img alt="PostgreSQL" src="https://img.shields.io/badge/POSTGRESQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white">
+<img alt="Render" src="https://img.shields.io/badge/RENDER-000000?style=for-the-badge&logo=render&logoColor=white">
+
 </div>
 
 ---
