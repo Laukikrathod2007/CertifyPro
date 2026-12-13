@@ -417,6 +417,15 @@
     }
   });
 
+  /* ---------- phone: sticky request button once the hero button scrolls away ---------- */
+  const mcta = $(".mcta"), heroActs = $(".hero .acts"), accessSec = $("#access");
+  if (mcta && heroActs && accessSec && "IntersectionObserver" in window) {
+    let heroGone = false, atForm = false;
+    const sync = () => mcta.classList.toggle("on", heroGone && !atForm);
+    new IntersectionObserver((e) => { heroGone = !e[0].isIntersecting && e[0].boundingClientRect.top < 0; sync(); }).observe(heroActs);
+    new IntersectionObserver((e) => { atForm = e[0].isIntersecting; sync(); }, { threshold: 0.12 }).observe(accessSec);
+  }
+
   /* ---------- live status from this server ---------- */
   const status = $("#status");
   if (status) {
