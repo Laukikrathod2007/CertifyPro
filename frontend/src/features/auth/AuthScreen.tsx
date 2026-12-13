@@ -56,6 +56,7 @@ function Frame({ children, step }: { children: ReactNode; step?: string }) {
 
 export function AuthScreen() {
   const { phase, setupRequired, signIn, setOrg, offlineMessage, retry, signOut } = useAuth();
+  const [view, setView] = useState<"login" | "forgot">("login");
 
   if (phase === "offline") {
     return (
@@ -69,9 +70,11 @@ export function AuthScreen() {
       </Frame>
     );
   }
+  if (window.location.pathname === "/reset-password") return <Frame><ResetForm /></Frame>;
   if (phase === "needs-org") return <Frame step="Step 2 of 2"><OrgForm onDone={setOrg} onSignOut={signOut} /></Frame>;
   if (setupRequired) return <Frame step="Step 1 of 2"><RegisterForm onToken={signIn} /></Frame>;
-  return <Frame><LoginForm onToken={signIn} /></Frame>;
+  if (view === "forgot") return <Frame><ForgotForm onBack={() => setView("login")} /></Frame>;
+  return <Frame><LoginForm onToken={signIn} onForgot={() => setView("forgot")} /></Frame>;
 }
 
 function useSubmit() {
@@ -110,7 +113,7 @@ function Submit({ busy, disabled, children }: { busy: boolean; disabled: boolean
   );
 }
 
-function LoginForm({ onToken }: { onToken: (t: string) => Promise<void> }) {
+function LoginForm({ onToken, onForgot }: { onToken: (t: string) => Promise<void>; onForgot: () => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -137,6 +140,7 @@ function LoginForm({ onToken }: { onToken: (t: string) => Promise<void> }) {
             <button type="button" className="auth2-eye" onClick={() => setShow((s) => !s)} aria-label={show ? "Hide password" : "Show password"}>{show ? "Hide" : "Show"}</button>
           </div>
         </Field>
+        <button type="button" className="auth2-textbtn" onClick={onForgot}>Forgot your password?</button>
         {error ? <div className="auth2-error" role="alert">{error}</div> : null}
         <Submit busy={busy} disabled={!email || !password}>Sign in</Submit>
       </form>
@@ -222,6 +226,98 @@ function OrgForm({ onDone, onSignOut }: { onDone: (o: Organization) => void; onS
         <Submit busy={busy} disabled={!name.trim()}>Continue</Submit>
       </form>
       <button className="auth2-textbtn" onClick={onSignOut}>Sign out</button>
+    </>
+  );
+}
+
+function ForgotForm({ onBack }: { onBack: () => void }) {
+  const [email, setEmail] = useState("");
+  const [sent, setSent] = useState(false);
+  const { busy, error, submit } = useSubmit();
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void submit(async () => {
+      await sendJson<{ message: string }>("/auth/forgot-password", "POST", { email }, false);
+      setSent(true);
+    });
+  };
+  if (sent) {
+    return (
+      <>
+        <p className="mono-label">Check your inbox</p>
+        <h1 className="auth2-h">Link on its way.</h1>
+        <p className="auth2-sub">If {email} has an account, it has a reset link now. The link works once and expires in 30 minutes.</p>
+        <button className="auth2-textbtn" onClick={onBack}>Back to sign in</button>
+      </>
+    );
+  }
+  return (
+    <>
+      <p className="mono-label">Account recovery</p>
+      <h1 className="auth2-h">Reset your password.</h1>
+      <p className="auth2-sub">Enter your account email and we'll send a link to choose a new password.</p>
+      <form onSubmit={onSubmit} noValidate>
+        <Field id="email" label="Email">
+          <input id="email" className="auth2-input" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus placeholder="you@organization.org" />
+        </Field>
+        {error ? <div className="auth2-error" role="alert">{error}</div> : null}
+        <Submit busy={busy} disabled={!email.includes("@")}>Send reset link</Submit>
+      </form>
+      <button className="auth2-textbtn" onClick={onBack}>Back to sign in</button>
+    </>
+  );
+}
+
+function ResetForm() {
+  const token = new URLSearchParams(window.location.search).get("token") ?? "";
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [done, setDone] = useState(false);
+  const { busy, error, submit } = useSubmit();
+  const tooShort = password.length > 0 && password.length < 8;
+  const mismatch = confirm.length > 0 && confirm !== password;
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void submit(async () => {
+      await sendJson<{ message: string }>("/auth/reset-password", "POST", { token, new_password: password }, false);
+      setDone(true);
+    });
+  };
+  if (!token) {
+    return (
+      <>
+        <p className="mono-label">Account recovery</p>
+        <h1 className="auth2-h">Link incomplete.</h1>
+        <p className="auth2-sub">This address has no reset token. Open the link from your email again, or ask for a new one.</p>
+        <a className="auth2-textbtn" href="/">Back to sign in</a>
+      </>
+    );
+  }
+  if (done) {
+    return (
+      <>
+        <p className="mono-label">Done</p>
+        <h1 className="auth2-h">Password updated.</h1>
+        <p className="auth2-sub">Sign in with your new password.</p>
+        <a className="auth2-btn" href="/">Sign in <span aria-hidden="true">&gt;</span></a>
+      </>
+    );
+  }
+  return (
+    <>
+      <p className="mono-label">Account recovery</p>
+      <h1 className="auth2-h">Choose a new password.</h1>
+      <p className="auth2-sub">This link works once.</p>
+      <form onSubmit={onSubmit} noValidate>
+        <Field id="new-password" label="New password" hint={<span className={tooShort ? "bad" : undefined}>At least 8 characters.</span>}>
+          <input id="new-password" className="auth2-input" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={tooShort} required autoFocus />
+        </Field>
+        <Field id="confirm-password" label="Repeat it" hint={mismatch ? <span className="bad">Passwords do not match.</span> : undefined}>
+          <input id="confirm-password" className="auth2-input" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-invalid={mismatch} required />
+        </Field>
+        {error ? <div className="auth2-error" role="alert">{error}</div> : null}
+        <Submit busy={busy} disabled={password.length < 8 || password !== confirm}>Update password</Submit>
+      </form>
     </>
   );
 }
