@@ -411,7 +411,7 @@ a { color: inherit; text-decoration: none; }
 }
 
 /* ---------- phone ---------- */
-@media (max-width: 680px) {
+@media (max-width: 680px), (max-device-width: 500px) and (min-width: 900px) {
   body { font-size: 16px; }
   .nav .wrap { height: 60px; gap: 12px; }
   .nav-right .signin { display: none; }
@@ -507,7 +507,7 @@ a { color: inherit; text-decoration: none; }
   .menu-btn { display: inline-flex; }
   .nav-right .btn-glow { display: none; }
 }
-@media (max-width: 680px) {
+@media (max-width: 680px), (max-device-width: 500px) and (min-width: 900px) {
   .ascii-wrap { margin-inline: auto; }
 }
 
@@ -532,7 +532,7 @@ a { color: inherit; text-decoration: none; }
 .status[data-state="warn"] i { background: var(--amber); }
 .status[data-state="off"] i { background: var(--faint); }
 @media (max-width: 1040px) { .contact-box { grid-template-columns: minmax(0, 1fr); gap: 28px; } }
-@media (max-width: 680px) { .contact-box { padding: 28px 18px; } .maker-links .btn { width: 100%; } }
+@media (max-width: 680px), (max-device-width: 500px) and (min-width: 900px) { .contact-box { padding: 28px 18px; } .maker-links .btn { width: 100%; } }
 
 /* ---------- v8: hero fits one screen; the mark matches the text block's height ---------- */
 .hero { padding-top: clamp(24px, 3.6vw, 52px); }
@@ -544,7 +544,7 @@ a { color: inherit; text-decoration: none; }
   .hero-grid { min-height: 0; }
   .ascii-wrap { justify-self: start; }
 }
-@media (max-width: 680px) {
+@media (max-width: 680px), (max-device-width: 500px) and (min-width: 900px) {
   .ascii-wrap { max-width: min(420px, 100%); justify-self: center; }
 }
 
@@ -574,3 +574,36 @@ body:not(.docs-body) .nav .nav-right { justify-self: end; margin-left: 0; }
 .form-card.done .lede { margin: 0; }
 
 .form-card[hidden], .form-card .err[hidden] { display: none !important; }
+
+/* ---------- phone: headline first, product mark below, sticky request button ---------- */
+.mcta { display: none; position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 45; justify-content: center; width: auto; height: 52px; transform: translateY(160%); transition: transform .35s cubic-bezier(.2, .7, .2, 1); }
+.mcta.on { transform: none; }
+@media (prefers-reduced-motion: reduce) { .mcta { transition: none; } }
+@media (max-width: 680px), (max-device-width: 500px) and (min-width: 900px) {
+  .ascii-wrap { order: 0; margin-top: 4px; }
+  .ascii-cap { display: flex; margin-top: 14px; }
+  .hero h1 { font-size: 3.4rem; line-height: .98; }
+  .hero .lede { font-size: 1.125rem; }
+  .hero-grid { gap: 36px; }
+  .mcta { display: flex; }
+  .foot { padding-bottom: 76px; }
+}
+
+/* ---------- "Desktop site" on a phone ----------
+   The browser lays the page out about 980px wide and shrinks it. The script in <head> scales it back up
+   (zoom) and the phone rules above apply. Viewport units are not scaled by zoom, so text sizes that depend
+   on them are fixed here to what a phone gets. */
+html.dm { --pad: 20px; }
+html.dm .d1 { font-size: 3rem; }
+html.dm .d2 { font-size: 2.5rem; }
+html.dm .d3 { font-size: 1.75rem; }
+html.dm .lede { font-size: 1.125rem; }
+html.dm .hero h1 { font-size: 3.4rem; }
+html.dm .ascii { font-size: 4.8px; }
+html.dm .stat .fig { font-size: 3.25rem; }
+html.dm .quote blockquote { font-size: 1.9rem; }
+html.dm .big-word { font-size: 5.6rem; }
+html.dm .hero { padding-top: 40px; }
+html.dm .sec { padding-top: 110px; }
+html.dm .doc h1.display { font-size: 2.5rem; }
+html.dm .doc h2.display { font-size: 2rem; }
