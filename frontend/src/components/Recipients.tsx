@@ -261,6 +261,21 @@ export function RecipientDrawer({
         </div>
       </form>
 
+      {stage !== "pending" ? (
+        <div className="between" style={{ marginTop: 28, paddingTop: 20, borderTop: "1px solid var(--rule)" }}>
+          <p className="muted" style={{ fontSize: 13 }}>
+            Email this certificate again with a fresh PDF and QR code. This queues it; press Send to deliver it.
+          </p>
+          <button
+            className="btn"
+            disabled={busy}
+            onClick={() => run(() => sendJson(`/participants/${person.id}/resend`, "POST"), `${name} is queued. Open Send to email it again.`)}
+          >
+            <Icon name="refresh" /> Send again
+          </button>
+        </div>
+      ) : null}
+
       <div style={{ marginTop: 28, paddingTop: 20, borderTop: "1px solid var(--rule)" }}>
         {person.is_revoked ? (
           <div className="between">
