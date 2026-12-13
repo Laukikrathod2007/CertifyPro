@@ -389,3 +389,30 @@ def _build_html_body(
     </html>
     """
     return html_body
+
+
+def send_account_email(to_email: str, to_name: str, subject: str, text_body: str, html_body: str, db: Session) -> str:
+    """Send a plain account email (no attachment), such as a password reset link.
+
+    Returns the provider used. Raises EmailDeliveryError when no provider is
+    configured or every provider fails.
+    """
+    sender_email = (os.getenv("SENDER_EMAIL") or "").strip() or None
+    sender_name = (os.getenv("SENDER_NAME") or "").strip() or "CertifyPro"
+    service = DualProviderEmailService(db)
+    if not service.providers:
+        raise EmailDeliveryError("No email provider is configured.")
+    result = service.send_email(
+        ProviderEmailMessage(
+            to_email=to_email,
+            to_name=to_name or to_email,
+            subject=subject,
+            html_body=html_body,
+            text_body=text_body,
+            from_email=sender_email,
+            from_name=sender_name,
+        )
+    )
+    if result.success:
+        return result.provider
+    raise EmailDeliveryError(result.error or "No provider could send this email.")
