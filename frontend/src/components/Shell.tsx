@@ -37,6 +37,7 @@ export function OrgMark({ name, size = 28 }: { name: string; size?: number }) {
 
 export function Shell({ children }: { children: ReactNode }) {
   const { user, org, signOut } = useAuth();
+  const pendingAccess = user?.is_admin ? user.pending_access_requests ?? 0 : 0;
   const { counts, health } = useWorkspace();
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
@@ -59,13 +60,13 @@ export function Shell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const navItem = (item: NavDef, count?: number) => (
+  const navItem = (item: NavDef, count?: number, noun = "failed") => (
     <NavLink key={item.to} to={item.to} end={item.to === "/dashboard"} className="nav-item">
       <Icon name={item.icon} />
       <span>{item.label}</span>
       {count ? (
-        <span className="count" aria-label={`${count} failed sends`}>
-          {count} failed
+        <span className="count" aria-label={`${count} ${noun}`}>
+          {count} {noun}
         </span>
       ) : null}
     </NavLink>
@@ -95,6 +96,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="nav-group">Manage</div>
           {navItem(manage[0], counts.failed)}
           {navItem(manage[1])}
+          {user?.is_admin ? navItem({ to: "/access-requests", label: "Access requests", icon: "inbox" }, pendingAccess, "new") : null}
         </nav>
         <div className="sidebar-foot">
           <NavLink to="/settings" className="nav-item">
