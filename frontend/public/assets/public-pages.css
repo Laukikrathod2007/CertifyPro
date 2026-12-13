@@ -6,17 +6,17 @@
 @font-face { font-family: "Switzer"; src: url("/assets/fonts/switzer-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
 
 :root {
-  --pp-ground: #0e1116; --pp-card: #171a1f; --pp-well: #22252b; --pp-ink: #ecebe6; --pp-muted: #b3b5b8; --pp-faint: #94979b;
+  --pp-ground: #0d0b0a; --pp-card: #171412; --pp-well: #221e1a; --pp-ink: #ecebe6; --pp-muted: #b3b5b8; --pp-faint: #94979b;
   --pp-amber: #ffc86b; --pp-amber-ink: #1a1206;
   --pp-ok: #5ed293; --pp-ok-bg: #15281d; --pp-bad: #f2899a; --pp-bad-bg: #2e1a1f; --pp-warn: #efb65e; --pp-warn-bg: #2b2414;
 }
 html, body { background: var(--pp-ground) !important; background-image: none !important; }
-body { font-family: "Switzer", ui-sans-serif, system-ui, sans-serif !important; color: var(--pp-ink) !important; letter-spacing: -0.005em; -webkit-font-smoothing: antialiased; }
+body { justify-content: flex-start !important; padding-top: 40px !important; font-family: "Switzer", ui-sans-serif, system-ui, sans-serif !important; color: var(--pp-ink) !important; letter-spacing: -0.005em; -webkit-font-smoothing: antialiased; }
 
 /* the mark: the lit window, its corner stepped; the wordmark in plain ink */
 .verify-header-icon, .claim-header-icon, .header-icon {
-  width: 20px !important; height: 20px !important; border-radius: 0 !important; background: var(--pp-amber) !important; box-shadow: none !important;
-  color: transparent !important; font-size: 0 !important; clip-path: polygon(35% 0, 100% 0, 100% 100%, 0 100%, 0 30%, 35% 30%);
+  width: 26px !important; height: 26px !important; border-radius: 0 !important; box-shadow: none !important; color: transparent !important; font-size: 0 !important;
+  background: url("/assets/logo-light-128.png") center / contain no-repeat !important;
 }
 .verify-header-text, .claim-header-text, .header-text {
   background: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important;
@@ -59,7 +59,7 @@ body { font-family: "Switzer", ui-sans-serif, system-ui, sans-serif !important; 
 .btn-primary, .btn-download { background: var(--pp-ink) !important; color: #0c0d0f !important; }
 .btn-primary:hover, .btn-download:hover { background: #fff !important; }
 .btn-linkedin, .btn-linkedin-add, .btn-ghost { background: var(--pp-well) !important; color: var(--pp-ink) !important; }
-.btn-linkedin:hover, .btn-linkedin-add:hover, .btn-ghost:hover { background: #2c3037 !important; }
+.btn-linkedin:hover, .btn-linkedin-add:hover, .btn-ghost:hover { background: #2c2621 !important; }
 .btn:focus-visible, a:focus-visible, button:focus-visible { outline: 2px solid var(--pp-amber); outline-offset: 2px; }
 
 /* claim page: no emoji banner or badge, a plain line instead */
