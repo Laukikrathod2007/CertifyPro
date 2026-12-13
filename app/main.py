@@ -38,7 +38,7 @@ from PIL import Image, UnidentifiedImageError
 # Load project configuration before importing modules that read environment settings.
 load_dotenv(dotenv_path=Path(__file__).resolve().parent.parent / ".env")
 
-from . import accounts, email_templates, models, org_templates, ratelimit
+from . import access_requests, accounts, email_templates, models, org_templates, ratelimit
 from .auth import (
     hash_password,
     verify_password,
@@ -139,6 +139,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Certificate Generation & Email Sending System", lifespan=lifespan)
 app.include_router(template_router)
+app.include_router(access_requests.router)
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 TEMPLATES_DIR.mkdir(parents=True, exist_ok=True)
@@ -407,6 +408,14 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
             supplied_token = payload.bootstrap_token or ""
             if not expected_token or not hmac.compare_digest(supplied_token, expected_token):
                 raise HTTPException(status_code=403, detail="Initial account setup is not authorized.")
+    elif access_requests.is_invite_token(payload.invite_code):
+        # A personal invite from an approved access request: single use, tied to one email address.
+        invite = access_requests.find_invite(db, payload.invite_code)
+        if invite is None or invite.email != payload.email.strip().lower():
+            raise HTTPException(
+                status_code=403,
+                detail="This invite link is invalid, has expired, was already used, or belongs to a different email address.",
+            )
     else:
         mode = _signup_mode()
         if mode == "closed":
@@ -451,6 +460,10 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
             detail="An account with this email already exists. Sign in instead.",
         ) from exc
     db.refresh(user)
+    if not first_user and access_requests.is_invite_token(payload.invite_code):
+        used = access_requests.find_invite(db, payload.invite_code)
+        if used is not None:
+            access_requests.mark_registered(db, used)
 
     token = create_access_token(email=user.email)
     return {
@@ -580,12 +593,15 @@ def reset_password(payload: ResetPasswordRequest, request: Request, db: Session 
 
 
 @app.get("/auth/me")
-def get_me(current_user: models.User = Depends(get_current_user)) -> Dict[str, Any]:
+def get_me(current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)) -> Dict[str, Any]:
     """Return current authenticated user info. Used by frontend to check login state."""
+    is_admin = access_requests.is_platform_admin(db, current_user)
     return {
         "email": current_user.email,
         "full_name": current_user.full_name,
         "is_active": current_user.is_active,
+        "is_admin": is_admin,
+        "pending_access_requests": access_requests.pending_count(db) if is_admin else 0,
     }
 
 
@@ -818,6 +834,16 @@ def ui_login() -> FileResponse:
     return _serve_app()
 
 
+@app.get("/signup", include_in_schema=False)
+def ui_signup() -> FileResponse:
+    return _serve_app()
+
+
+@app.get("/access-requests", include_in_schema=False)
+def ui_access_requests() -> FileResponse:
+    return _serve_app()
+
+
 @app.get("/robots.txt", include_in_schema=False)
 def robots_txt() -> Response:
     site = os.getenv("VERIFY_BASE_URL", "").strip().rstrip("/")
@@ -827,6 +853,8 @@ def robots_txt() -> Response:
         "Allow: /landing/",
         "Disallow: /dashboard",
         "Disallow: /login",
+        "Disallow: /signup",
+        "Disallow: /access-requests",
         "Disallow: /reset-password",
         "Disallow: /claim/",
         "Disallow: /verify/",
