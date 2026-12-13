@@ -11,6 +11,7 @@ from html import escape
 from sqlalchemy.orm import Session
 from app.email_providers import EmailMessage as ProviderEmailMessage
 from app.email_providers.dual_provider_service import DualProviderEmailService
+from app import email_templates
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +47,7 @@ def send_certificate_email(
     use_legacy_smtp: bool = False,
     pdf_bytes: Optional[bytes] = None,
     pdf_filename: Optional[str] = None,
+    email_template: Optional[str] = None,
 ) -> str:
     """
     Send a rich HTML email with the certificate attached and a claim link.
@@ -92,6 +94,7 @@ def send_certificate_email(
                 sender_email=sender_email,
                 sender_name=sender_name,
                 db=db,
+                email_template=email_template,
             )
             if result:
                 logger.info(f"Email sent via dual-provider: {result}")
@@ -117,6 +120,7 @@ def send_certificate_email(
         tracking_pixel_url=tracking_pixel_url,
         sender_email=sender_email,
         sender_name=sender_name,
+        email_template=email_template,
     )
     return "gmail_smtp"
 
@@ -135,6 +139,7 @@ def _send_via_dual_provider(
     db: Session,
     pdf_bytes: Optional[bytes] = None,
     pdf_filename: Optional[str] = None,
+    email_template: Optional[str] = None,
 ) -> str:
     """
     Send email via dual-provider service (Brevo/Resend).
@@ -156,6 +161,7 @@ def _send_via_dual_provider(
         certificate_name=certificate_name,
         claim_url=claim_url,
         tracking_pixel_url=tracking_pixel_url,
+        email_template=email_template,
     )
     
     # Build text body
@@ -204,6 +210,7 @@ def _send_via_smtp(
     sender_name: str,
     pdf_bytes: Optional[bytes] = None,
     pdf_filename: Optional[str] = None,
+    email_template: Optional[str] = None,
 ) -> None:
     """
     Legacy Gmail SMTP send (fallback).
@@ -240,6 +247,7 @@ def _send_via_smtp(
         certificate_name=certificate_name,
         claim_url=claim_url,
         tracking_pixel_url=tracking_pixel_url,
+        email_template=email_template,
     )
     msg.add_alternative(html_body, subtype="html")
 
@@ -294,9 +302,6 @@ def _build_text_body(
     return plain_body
 
 
-# Brand colours, as in the product: night ground, one tone up for the card, warm ink.
-_GROUND, _CARD, _WELL, _RULE = "#0d0b0a", "#171412", "#120f0d", "#221e1a"
-_INK, _MUTED, _FAINT = "#f1ece4", "#b9b1a6", "#998f84"
 _SERIF = "Newsreader, 'Iowan Old Style', Georgia, 'Times New Roman', serif"
 _SANS = "Switzer, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
 _MONO = "'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace"
@@ -321,73 +326,90 @@ def build_branded_email(
     notes: Optional[list] = None,
     preheader: str = "",
     tracking_pixel_url: Optional[str] = None,
+    template: Optional[str] = None,
 ) -> str:
     """One CertifyPro email layout for every message the product sends.
 
-    Built from tables with inline styles and explicit background colours so it
-    renders the same in Gmail, Outlook and Apple Mail, light or dark mode. All
-    caller text must already be HTML-escaped.
+    `template` picks the design (see app/email_templates.py). Built from tables
+    with inline styles and explicit background colours so it renders the same in
+    Gmail, Outlook and Apple Mail, light or dark mode. All caller text must
+    already be HTML-escaped.
     """
+    t = email_templates.get_theme(template)
+    ground, card, well = t["ground"], t["card"], t["well"]
+    ink, muted, faint = t["ink"], t["muted"], t["faint"]
+    head_font = _SERIF if t["heading_font"] == "serif" else _SANS
+    head_size = 36 if t["heading_font"] == "serif" else 30
+    holder_size = 26 if t["heading_font"] == "serif" else 22
+    radius = t["card_radius"]
+    logo_file = "logo-light-128.png" if t["dark"] else "logo-dark-128.png"
     site = _site_base()
     logo = (
-        f'<img src="{escape(site, quote=True)}/landing/assets/img/logo-light-128.png" width="26" height="26" '
+        f'<img src="{escape(site, quote=True)}/landing/assets/img/{logo_file}" width="26" height="26" '
         f'alt="" style="display:inline-block;vertical-align:middle;border:0;margin-right:10px;" />'
         if site else ""
+    )
+    accent_bar = (
+        f'<tr><td height="4" bgcolor="{t["accent"]}" style="height:4px;line-height:4px;font-size:0;background:{t["accent"]};'
+        f'border-radius:{radius}px {radius}px 0 0;">&nbsp;</td></tr>'
+        if t["accent"] else ""
     )
     holder = ""
     if holder_value:
         holder = f"""
               <tr><td style="padding:8px 40px 0;">
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-                  <td bgcolor="{_WELL}" style="background:{_WELL};border-radius:12px;padding:18px 22px;">
-                    <div style="font-family:{_MONO};font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:{_FAINT};">{holder_label or ""}</div>
-                    <div style="font-family:{_SERIF};font-size:26px;line-height:1.25;color:{_INK};margin-top:6px;">{holder_value}</div>
+                  <td bgcolor="{well}" style="background:{well};border-radius:12px;padding:18px 22px;">
+                    <div style="font-family:{_MONO};font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:{faint};">{holder_label or ""}</div>
+                    <div style="font-family:{head_font};font-size:{holder_size}px;line-height:1.25;color:{t["holder_ink"]};margin-top:6px;">{holder_value}</div>
                   </td>
                 </tr></table>
               </td></tr>"""
     button = ""
     if button_url and button_text:
+        br = t["button_radius"]
         button = f"""
               <tr><td align="left" style="padding:28px 40px 0;">
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-                  <td bgcolor="{_INK}" style="background:{_INK};border-radius:999px;">
-                    <a href="{button_url}" style="display:inline-block;padding:14px 28px;font-family:{_SANS};font-size:15px;font-weight:600;color:{_WELL};text-decoration:none;border-radius:999px;">{button_text}&nbsp;&rarr;</a>
+                  <td bgcolor="{t["button_bg"]}" style="background:{t["button_bg"]};border-radius:{br}px;">
+                    <a href="{button_url}" style="display:inline-block;padding:14px 28px;font-family:{_SANS};font-size:15px;font-weight:600;color:{t["button_ink"]};text-decoration:none;border-radius:{br}px;">{button_text}&nbsp;&rarr;</a>
                   </td>
                 </tr></table>
               </td></tr>"""
     note_rows = "".join(
-        f'<tr><td style="padding:14px 40px 0;font-family:{_SANS};font-size:13px;line-height:1.65;color:{_FAINT};">{n}</td></tr>'
+        f'<tr><td style="padding:14px 40px 0;font-family:{_SANS};font-size:13px;line-height:1.65;color:{faint};">{n}</td></tr>'
         for n in (notes or [])
     )
     pixel = (
         f'<img src="{tracking_pixel_url}" width="1" height="1" alt="" style="display:block;border:0;width:1px;height:1px;" />'
         if tracking_pixel_url else ""
     )
+    scheme = "dark light" if t["dark"] else "light dark"
     return f"""<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark light" />
-    <meta name="supported-color-schemes" content="dark light" />
+    <meta name="color-scheme" content="{scheme}" />
+    <meta name="supported-color-schemes" content="{scheme}" />
     <title>{heading}</title>
   </head>
-  <body style="margin:0;padding:0;background:{_GROUND};">
-    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:{_GROUND};">{preheader}</div>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{_GROUND}" style="background:{_GROUND};">
+  <body style="margin:0;padding:0;background:{ground};">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:{ground};">{preheader}</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{ground}" style="background:{ground};">
       <tr><td align="center" style="padding:40px 16px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
-          <tr><td style="padding:0 4px 20px;font-family:{_SANS};font-size:17px;font-weight:600;letter-spacing:-0.02em;color:{_INK};">{logo}<span style="vertical-align:middle;">CertifyPro</span></td></tr>
-          <tr><td bgcolor="{_CARD}" style="background:{_CARD};border-radius:18px;">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-              <tr><td style="padding:40px 40px 0;font-family:{_MONO};font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:{_FAINT};">{label}</td></tr>
-              <tr><td style="padding:14px 40px 0;font-family:{_SERIF};font-size:36px;line-height:1.12;font-weight:300;letter-spacing:-0.01em;color:{_INK};">{heading}</td></tr>
-              <tr><td style="padding:22px 40px 0;font-family:{_SANS};font-size:16px;line-height:1.5;color:{_INK};">{greeting}</td></tr>
-              <tr><td style="padding:10px 40px 20px;font-family:{_SANS};font-size:15px;line-height:1.7;color:{_MUTED};">{body_html}</td></tr>{holder}{button}{note_rows}
+          <tr><td style="padding:0 4px 20px;font-family:{_SANS};font-size:17px;font-weight:600;letter-spacing:-0.02em;color:{ink};">{logo}<span style="vertical-align:middle;">CertifyPro</span></td></tr>
+          <tr><td bgcolor="{card}" style="background:{card};border-radius:{radius}px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">{accent_bar}
+              <tr><td style="padding:40px 40px 0;font-family:{_MONO};font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:{faint};">{label}</td></tr>
+              <tr><td style="padding:14px 40px 0;font-family:{head_font};font-size:{head_size}px;line-height:1.14;font-weight:{t["heading_weight"]};letter-spacing:-0.01em;color:{ink};">{heading}</td></tr>
+              <tr><td style="padding:22px 40px 0;font-family:{_SANS};font-size:16px;line-height:1.5;color:{ink};">{greeting}</td></tr>
+              <tr><td style="padding:10px 40px 20px;font-family:{_SANS};font-size:15px;line-height:1.7;color:{muted};">{body_html}</td></tr>{holder}{button}{note_rows}
               <tr><td style="padding:36px 0 0;"></td></tr>
             </table>
           </td></tr>
-          <tr><td style="padding:22px 4px 0;font-family:{_MONO};font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:{_FAINT};">Sent with CertifyPro &middot; Certificates anyone can verify</td></tr>
+          <tr><td style="padding:22px 4px 0;font-family:{_MONO};font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:{faint};">Sent with CertifyPro &middot; Certificates anyone can verify</td></tr>
           <tr><td>{pixel}</td></tr>
         </table>
       </td></tr>
@@ -404,6 +426,7 @@ def _build_html_body(
     certificate_name: str,
     claim_url: str,
     tracking_pixel_url: str,
+    email_template: Optional[str] = None,
 ) -> str:
     """HTML body of the certificate email."""
     return build_branded_email(
@@ -423,6 +446,7 @@ def _build_html_body(
         ],
         preheader=f"Your certificate, {escape(certificate_name)}, is attached.",
         tracking_pixel_url=escape(tracking_pixel_url, quote=True) if tracking_pixel_url else None,
+        template=email_template,
     )
 
 
