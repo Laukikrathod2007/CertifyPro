@@ -148,3 +148,16 @@ export interface IntegrationKey {
   last_used_at: string | null;
   revoked_at: string | null;
 }
+
+export interface EmailDesign {
+  id: string;
+  name: string;
+  description: string;
+  dark: boolean;
+  swatch: { ground: string; card: string; ink: string; muted: string; button: string; accent: string | null };
+}
+
+export interface EmailDesigns {
+  templates: EmailDesign[];
+  selected: string;
+}
