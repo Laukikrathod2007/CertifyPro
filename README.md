@@ -1,44 +1,89 @@
+<div align="center">
+
+<img src="app/static/favicon.svg" alt="CertifyPro" width="72" />
+
 # CertifyPro
 
-Certificates anyone can verify. Design a certificate once, import your attendee list, and every person gets a PDF
-with its own QR code by email. Anyone who scans the QR code sees, on your page, that it is real.
+**Certificates anyone can verify.**
 
-Live at **https://certifypro.cv**. Built and run by Laukik Rathod.
+Design a certificate once, import your attendee list, and every person gets a PDF with its own QR code by email.
+Anyone who scans the code sees, on your page, that it is real.
 
-## What it does
-- **Design:** pick a built-in design or upload your own, and place the name by dragging it on a live preview.
-- **Import:** CSV or Google Sheet, with a dry run that flags duplicates and bad rows before anything is created.
-- **Send:** background sending with progress, retry of failures, a daily limit per organization, and four email
-  designs (Midnight, Ivory, Amber, Minimal) to choose from.
-- **Verify and claim:** every certificate has a public verify page and a claim page (download, LinkedIn, share).
-  Certificates can be revoked or given an expiry.
-- **Accounts:** invite-only. Visitors request access on the website, the owner approves, and the person receives a
-  personal single-use sign-up link. See [docs/ACCOUNTS.md](docs/ACCOUNTS.md).
-- **Automation:** revocable API keys and a Google Forms starter issue one certificate per form response.
+[**Live site: certifypro.cv**](https://certifypro.cv) · [Watch the trailer](docs/media/CertifyPro_trailer.mp4) · [Runbook](docs/RUNBOOK.md)
 
-## How it is built
+</div>
+
+---
+
+## Trailer
+
+A walkthrough of about two minutes of the whole flow, from requesting an account to revoking a certificate. It has no narration, and
+every name in it is fictional. Click the image to play the video (GitHub opens it in its own player).
+
+[![CertifyPro trailer](docs/media/trailer-thumbnail.png)](docs/media/CertifyPro_trailer.mp4)
+
+## How it works
+
+1. **Request access.** Visitors ask for an account on the website. The owner reviews each request and approves it.
+2. **Sign up.** The approved person receives a personal, single-use invite link and creates an account.
+3. **Design.** Pick a built-in certificate design or upload your own, then drag the name into place on a live preview.
+4. **Import.** Bring in the list from a CSV file, a Google Sheet, a Google Form or the API.
+5. **Send.** Every recipient gets an email with their PDF attached and a personal claim link.
+6. **Verify.** The QR code on each PDF opens a public page that shows whether the certificate is valid, revoked or expired.
+
+## Features
+
+| Area | What you get |
+|---|---|
+| **Design** | Built-in designs or your own image. Name placement by drag, with font, size and alignment controls. |
+| **Import** | CSV or Google Sheet with a dry run that flags duplicates and bad rows before anything is saved. |
+| **Automation** | Revocable API keys, with an `Idempotency-Key` header so a retry never issues twice. A Google Forms Apps Script issues one certificate per response. |
+| **Send** | Background sending with live progress, retry of failed sends, a daily limit per organization, and four email designs: Midnight, Ivory, Amber and Minimal. |
+| **Verify and claim** | A public verify page and a claim page (download, LinkedIn, share) for every certificate. |
+| **Control** | Revoke or restore any certificate, or give it an expiry date. |
+| **Accounts** | Invite-only. Access requests, approval, personal sign-up links and password reset. See [docs/ACCOUNTS.md](docs/ACCOUNTS.md). |
+
+## Built with
+
 | Part | Technology |
 |---|---|
 | Server | Python 3.11, FastAPI, SQLAlchemy, Alembic, ReportLab |
 | Dashboard | React, TypeScript, Vite (built into `app/static`) |
-| Website | Static pages in `app/static/landing` (source in the separate CertifyPro_Landing project) |
-| Database | PostgreSQL on Neon (SQLite locally) |
-| Files | S3-compatible object storage on Neon (local folder when developing) |
+| Website | Static pages in `app/static/landing` |
+| Database | PostgreSQL on Neon (SQLite when developing) |
+| Files | S3-compatible object storage on Neon (a local folder when developing) |
 | Email | Brevo, with Resend or Gmail SMTP as fallbacks |
-| Hosting | Render, deployed automatically from the `main` branch once CI passes |
+| Hosting | Render, deployed from the `main` branch once CI passes |
 
 ## Run it on your computer
-```
+
+Copy `.env.example` to `.env` and fill in the values, then:
+
+```powershell
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-cd frontend && npm ci && npm run build && cd ..
+cd frontend; npm ci; npm run build; cd ..
 python -m uvicorn app.main:app --port 8002
 ```
-Then open http://127.0.0.1:8002 (or double-click `start_dashboard.bat`). Copy `.env.example` to `.env` first.
+
+Open http://127.0.0.1:8002, or double-click `start_dashboard.bat`.
 Run the tests with `python -m pytest`.
 
+## Project layout
+
+```
+app/          FastAPI server, certificate and email code, storage, public pages
+frontend/     React dashboard source (builds into app/static)
+migrations/   Alembic database migrations
+integrations/ Google Forms starter and API examples
+scripts/      Maintenance scripts (backups, account changes)
+tests/        Automated tests
+docs/         Runbook, setup, accounts, deployment, integrations
+```
+
 ## Documentation
+
 | If you want to | Read |
 |---|---|
 | Run and look after the live service | [docs/RUNBOOK.md](docs/RUNBOOK.md) |
@@ -48,5 +93,9 @@ Run the tests with `python -m pytest`.
 | Restore a backup | [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) and the runbook |
 | Use the API and Google Forms | [docs/integrations/README.md](docs/integrations/README.md) |
 
-Older planning notes and session summaries are kept in [docs/archive](docs/archive) and the other folders under `docs/`.
+Older planning notes and session summaries are in [docs/archive](docs/archive) and the other folders under `docs/`.
 They describe how the project was built, not how it works today.
+
+## Author
+
+Built and run by [Laukik Rathod](https://github.com/Laukikrathod2007).
