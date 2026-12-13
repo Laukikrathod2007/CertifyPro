@@ -7,6 +7,17 @@
     <meta name="description" content="CertifyPro: design a certificate, import attendees, and send each one a PDF anyone can verify." />
     <link rel="icon" type="image/png" href="/assets/favicon-64.png" />
     <title>CertifyPro</title>
+    <script>
+      /* "Desktop site" on a phone: the browser lays the page out about 980px wide and shrinks it.
+         Scale it back up so it reads like the phone layout (the CSS has matching rules under html.dm). */
+      (function () {
+        var d = document.documentElement, w = window.innerWidth, s = window.screen && window.screen.width;
+        if (s && s <= 600 && w >= 900 && window.matchMedia && matchMedia('(pointer: coarse)').matches) {
+          d.classList.add('dm');
+          d.style.zoom = (w / s).toFixed(3);
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
