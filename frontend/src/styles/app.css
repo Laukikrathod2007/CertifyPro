@@ -615,6 +615,9 @@ pre.code { margin: 0; padding: 16px; border-radius: var(--radius-inner); backgro
 
 /* ---------- phones: keep tables inside the card ---------- */
 @media (max-width: 720px) {
-  table.data .cell-two > b, table.data .cell-two > span { max-width: 34vw; }
+  table.data .cell-two > b, table.data .cell-two > span { max-width: 30vw; }
   table.data td.num { white-space: nowrap; }
+  table.data th, table.data td { padding-left: 8px; padding-right: 8px; }
+  table.data th:first-child, table.data td:first-child { padding-left: 0; }
+  table.data th:last-child, table.data td:last-child { padding-right: 0; }
 }
