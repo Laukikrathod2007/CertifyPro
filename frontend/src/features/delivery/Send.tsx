@@ -208,13 +208,13 @@ export function Send() {
                 <b className="mail-subject">{subject || "(no subject)"}</b>
               </div>
               <div className="mail-body">
-                <p>Dear {next ? personName(next) : "Aarya Nehete"},</p>
+                <p>Dear {next ? personName(next) : "Laukik Rathod"},</p>
                 {body.split(/\n{2,}/).map((para, i) => (
                   <p key={i} style={{ whiteSpace: "pre-line" }}>
                     {para}
                   </p>
                 ))}
-                <p>Your certificate ({next ? personName(next) : "Aarya Nehete"}) is attached as a PDF.</p>
+                <p>Your certificate ({next ? personName(next) : "Laukik Rathod"}) is attached as a PDF.</p>
                 <span className="mail-btn">View your certificate</span>
                 <p className="mail-attach">
                   <Icon name="file" /> certificate.pdf
