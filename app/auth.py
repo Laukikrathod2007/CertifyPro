@@ -171,3 +171,43 @@ def get_current_user_optional(
     if not email:
         return None
     return db.query(models.User).filter(models.User.email == email).first()
+
+
+# ── Password reset tokens ─────────────────────────────────────
+# A reset link carries a signed token. It has no "sub" claim, so it can never be
+# used as an access token, and it is bound to the current password hash: once the
+# password changes, every earlier reset link stops working.
+RESET_TOKEN_EXPIRE_MINUTES = 30
+
+
+def _password_fingerprint(hashed_password: str) -> str:
+    import hashlib
+    return hashlib.sha256(hashed_password.encode("utf-8")).hexdigest()[:16]
+
+
+def create_reset_token(user: models.User) -> str:
+    now = datetime.utcnow()
+    payload = {
+        "typ": "pwd-reset",
+        "email": user.email,
+        "fp": _password_fingerprint(user.hashed_password),
+        "iat": now,
+        "exp": now + timedelta(minutes=RESET_TOKEN_EXPIRE_MINUTES),
+    }
+    return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+
+
+def user_for_reset_token(token: str, db: Session) -> Optional[models.User]:
+    """The account a valid, unused reset token belongs to, else None."""
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+    except JWTError:
+        return None
+    if payload.get("typ") != "pwd-reset" or not payload.get("email"):
+        return None
+    user = db.query(models.User).filter(models.User.email == payload["email"]).first()
+    if not user or not user.is_active:
+        return None
+    if payload.get("fp") != _password_fingerprint(user.hashed_password):
+        return None
+    return user
