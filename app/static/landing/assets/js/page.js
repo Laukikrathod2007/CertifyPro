@@ -22,7 +22,7 @@
   if (cv && cv.getContext) {
         const ctx = cv.getContext("2d");
     const img = new Image();
-    img.src = "assets/img/logo-light-512.png";
+    img.src = "/landing/assets/img/logo-light-512.png";
     let cells = [], dots = [], cols = 0, rows = 0, cw = 0, ch = 0, fontPx = 10, dpr = 1, t0 = 0;
     let px = -999, py = -999, visible = true, raf = 0, last = 0;
 
