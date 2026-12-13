@@ -46,7 +46,7 @@ export function Studio() {
 
   const list = people.data ?? [];
   const longest = useMemo(() => list.reduce((a, p) => (personName(p).length > a.length ? personName(p) : a), ""), [list]);
-  const sampleName = sample.trim() || (list[0] ? personName(list[0]) : "Aarya Nehete");
+  const sampleName = sample.trim() || (list[0] ? personName(list[0]) : "Laukik Rathod");
   const withPdf = list.filter((p) => p.certificate_file).length;
 
   const update = (id: NodeId, patch: Partial<LayoutField>) => {
@@ -274,7 +274,7 @@ function Inspector({ field, isName, onChange }: { field: LayoutField; isName: bo
             className="input"
             value={field.default_value ?? ""}
             onChange={(e) => onChange({ default_value: e.target.value })}
-            placeholder={field.id === "issue_date" ? "e.g. 14 March 2026" : field.id === "issuer_name" ? "e.g. RSCOE Computer Society" : "e.g. Impact 2k26"}
+            placeholder={field.id === "issue_date" ? "e.g. 14 March 2026" : field.id === "issuer_name" ? "e.g. Lumen Tech Society" : "e.g. Orbit 2026"}
           />
           <span className="hint">Left empty, this line is not printed.</span>
         </div>
