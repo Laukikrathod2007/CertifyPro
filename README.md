@@ -76,8 +76,8 @@ Run the tests with `python -m pytest`.
 app/          FastAPI server, certificate and email code, storage, public pages
 frontend/     React dashboard source (builds into app/static)
 migrations/   Alembic database migrations
-integrations/ Google Forms starter and API examples
-scripts/      Maintenance scripts (backups, account changes)
+integrations/ Google Apps Script for Google Forms
+scripts/      Backup, restore and account maintenance scripts
 tests/        Automated tests
 docs/         Runbook, setup, accounts, deployment, integrations
 ```
