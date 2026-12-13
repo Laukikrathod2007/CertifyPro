@@ -76,7 +76,15 @@ REGISTER_BY_IP = RateLimiter(limit=5, window=60 * 60)
 FORGOT_BY_ACCOUNT = RateLimiter(limit=3, window=60 * 60)
 FORGOT_BY_IP = RateLimiter(limit=10, window=60 * 60)
 
-ALL_LIMITERS = (LOGIN_BY_ACCOUNT, LOGIN_BY_IP, REGISTER_BY_IP, FORGOT_BY_ACCOUNT, FORGOT_BY_IP)
+# Access requests from the public landing form, and looking up invite links.
+ACCESS_BY_IP = RateLimiter(limit=5, window=60 * 60)
+ACCESS_BY_EMAIL = RateLimiter(limit=2, window=24 * 60 * 60)
+INVITE_LOOKUP_BY_IP = RateLimiter(limit=30, window=15 * 60)
+
+ALL_LIMITERS = (
+    LOGIN_BY_ACCOUNT, LOGIN_BY_IP, REGISTER_BY_IP, FORGOT_BY_ACCOUNT, FORGOT_BY_IP,
+    ACCESS_BY_IP, ACCESS_BY_EMAIL, INVITE_LOOKUP_BY_IP,
+)
 
 
 def reset_all() -> None:
