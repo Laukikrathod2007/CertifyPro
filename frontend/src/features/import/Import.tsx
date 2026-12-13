@@ -10,7 +10,7 @@ import { useWorkspace } from "../../lib/workspace";
 
 type Source = "csv" | "sheet";
 
-const SAMPLE_CSV = "name,email,backup_email\nAarya Nehete,aarya.nehete@example.org,\nHarshal Gawande,harshal.gawande@example.org,team.lead@example.org\n";
+const SAMPLE_CSV = "name,email,backup_email\nLaukik Rathod,laukik.rathod@example.org,\nAayush Deshpande,aayush.deshpande@example.org,team.lead@example.org\n";
 
 export function Import() {
   const [source, setSource] = useState<Source>("csv");
@@ -194,7 +194,7 @@ export function Import() {
                   </div>
                   <div className="field">
                     <label htmlFor="ev">Event label (optional)</label>
-                    <input id="ev" className="input" value={eventName} onChange={(e) => setEventName(e.target.value)} placeholder="e.g. Impact 2k26" />
+                    <input id="ev" className="input" value={eventName} onChange={(e) => setEventName(e.target.value)} placeholder="e.g. Orbit 2026" />
                   </div>
                   <div className="row" style={{ marginTop: 16, justifyContent: "flex-end" }}>
                     <button className="btn" disabled={!sheetUrl.trim() || busy !== null}>
