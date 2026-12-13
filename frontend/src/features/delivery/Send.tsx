@@ -115,6 +115,25 @@ export function Send() {
     }
   };
 
+  const queueAll = async () => {
+    const ok = await confirm({
+      title: `Queue all ${int(counts.total)} recipients to be sent again?`,
+      body: "Everyone goes back to waiting. Nothing is emailed until you press Send, and each person then gets a fresh PDF. Your daily sending limit still applies.",
+      confirm: "Queue everyone",
+    });
+    if (!ok) return;
+    setBusy("send");
+    try {
+      await sendJson("/reset-status", "POST");
+      toast.ok("Everyone is queued. Press Send to email them.");
+      await refreshAll();
+    } catch (e) {
+      toast.err(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const retry = async () => {
     const ok = await confirm({
       title: `Retry ${int(failed.length)} failed sends?`,
@@ -172,6 +191,26 @@ export function Send() {
       <div className="work">
         <div className="stack" style={{ minWidth: 0 }}>
           {job || running ? <RunPanel job={job} /> : null}
+
+          {!running && pending === 0 && counts.total > 0 ? (
+            <section className="panel" aria-labelledby="again-title">
+              <header>
+                <h2 id="again-title">Send again</h2>
+              </header>
+              <p className="muted" style={{ marginBottom: 14 }}>
+                Everyone already has their certificate. To email someone again, open them in Recipients and choose Send again, or queue
+                everyone below. Each person gets a fresh PDF.
+              </p>
+              <div className="row" style={{ flexWrap: "wrap" }}>
+                <Link className="btn" to="/participants">
+                  Choose people
+                </Link>
+                <button className="btn" onClick={queueAll} disabled={busy !== null}>
+                  <Icon name="refresh" /> Queue everyone again
+                </button>
+              </div>
+            </section>
+          ) : null}
 
           <section className="panel" aria-labelledby="compose-title">
             <header>
