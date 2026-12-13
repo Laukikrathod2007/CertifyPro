@@ -4,6 +4,9 @@ export interface User {
   email: string;
   full_name: string | null;
   is_active?: boolean;
+  /** The owner of this deployment: can review access requests. */
+  is_admin?: boolean;
+  pending_access_requests?: number;
 }
 
 export interface Organization {
@@ -160,4 +163,28 @@ export interface EmailDesign {
 export interface EmailDesigns {
   templates: EmailDesign[];
   selected: string;
+}
+
+export type AccessStatus = "pending" | "approved" | "declined" | "registered";
+
+export interface AccessRequest {
+  id: number;
+  name: string;
+  email: string;
+  organization: string;
+  role: string | null;
+  use_case: string | null;
+  volume: string | null;
+  message: string | null;
+  status: AccessStatus;
+  invite_state: "active" | "expired" | null;
+  created_at: string | null;
+  decided_at: string | null;
+  invite_expires_at: string | null;
+  registered_at: string | null;
+}
+
+export interface AccessRequestList {
+  requests: AccessRequest[];
+  counts: Record<AccessStatus, number>;
 }
