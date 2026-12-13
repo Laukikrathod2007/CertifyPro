@@ -20,13 +20,13 @@ def main() -> int:
     old, new = sys.argv[1], sys.argv[2]
     db = SessionLocal()
     try:
-        user = change_email(db, old, new)
+        change_email(db, old, new)
     except (ValueError, LookupError) as exc:
         print(f"Nothing was changed: {exc}")
         return 1
     finally:
         db.close()
-    print(f"Done. Sign in with {user.email} and your existing password.")
+    print(f"Done. Sign in with {new.strip().lower()} and your existing password.")
     return 0
 if __name__ == "__main__":
     raise SystemExit(main())
