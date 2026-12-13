@@ -754,6 +754,11 @@ def ui_home() -> FileResponse:
     return _serve_app()
 
 
+@app.get("/reset-password")
+def ui_reset_password() -> FileResponse:
+    return _serve_app()
+
+
 @app.get("/setup")
 def ui_setup() -> FileResponse:
     return _serve_app()
