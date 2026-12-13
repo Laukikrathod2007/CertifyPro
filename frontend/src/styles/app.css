@@ -487,7 +487,7 @@ pre.code { margin: 0; padding: 16px; border-radius: var(--radius-inner); backgro
   .topbar .health { display: none; }
   .switcher { padding: 0 24px 0 16px; max-width: 240px; }
 }
-@media (max-width: 720px) {
+@media (max-width: 720px), (max-device-width: 500px) and (min-width: 900px) {
   :root { --pad: 16px; --fs-title: 22px; }
   .topbar { height: 56px; }
   .search { display: none; }
@@ -571,14 +571,14 @@ pre.code { margin: 0; padding: 16px; border-radius: var(--radius-inner); backgro
 .auth2-alt { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
 .auth2-alt a { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
 .auth2-foot { display: flex; justify-content: space-between; gap: 16px; padding: 18px clamp(20px, 3.4vw, 48px); border-top: 1px solid var(--rule); }
-@media (max-width: 900px) {
+@media (max-width: 900px), (max-device-width: 500px) and (min-width: 900px) {
   .auth2-grid { grid-template-columns: minmax(0, 1fr); }
   .auth2-art { border-right: 0; border-bottom: 1px solid var(--rule); padding: 32px 20px; }
   .auth2-mark { max-width: 360px; }
   .auth2-states { display: none; }
   .auth2-top-r .mono-link:first-of-type { display: none; }
 }
-@media (max-width: 520px) {
+@media (max-width: 520px), (max-device-width: 500px) and (min-width: 900px) {
   .auth2-art { display: none; }
   .auth2-card { padding: 28px 20px 24px; border: 0; background: none; }
   .auth2-card .cn { display: none; }
@@ -611,13 +611,21 @@ pre.code { margin: 0; padding: 16px; border-radius: var(--radius-inner); backgro
 .mail-frame { border-radius: 12px; overflow: hidden; background: var(--sunken); }
 .mail-frame iframe { display: block; width: 100%; height: 760px; border: 0; background: transparent; }
 @media (max-width: 1100px) { .etpl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 720px) { .mail-frame iframe { height: 880px; } }
+@media (max-width: 720px), (max-device-width: 500px) and (min-width: 900px) { .mail-frame iframe { height: 880px; } }
 
 /* ---------- phones: keep tables inside the card ---------- */
-@media (max-width: 720px) {
+@media (max-width: 720px), (max-device-width: 500px) and (min-width: 900px) {
   table.data .cell-two > b, table.data .cell-two > span { max-width: 30vw; }
   table.data td.num { white-space: nowrap; }
   table.data th, table.data td { padding-left: 8px; padding-right: 8px; }
   table.data th:first-child, table.data td:first-child { padding-left: 0; }
   table.data th:last-child, table.data td:last-child { padding-right: 0; }
 }
+
+/* ---------- "Desktop site" on a phone ----------
+   The script in index.html scales the page back up with zoom. Viewport units are not scaled by zoom,
+   so the few widths that depend on them are fixed here to what a phone gets. */
+html.dm .cell-two > b, html.dm .cell-two > span { max-width: 214px; }
+html.dm table.data .cell-two > b, html.dm table.data .cell-two > span { max-width: 124px; }
+html.dm .auth2-top, html.dm .auth2-foot { padding-left: 20px; padding-right: 20px; }
+html.dm .auth2-art { padding-left: 20px; padding-right: 20px; }
