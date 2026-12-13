@@ -44,6 +44,7 @@ class Organization(Base):
     custom_layout = Column(Text, nullable=True)
     custom_template_filename = Column(String(255), nullable=True)
     template_storage_key = Column(String(500), nullable=True)  # S3/R2 key for uploaded template
+    email_template = Column(String(32), nullable=True)  # design id from app/email_templates.py; NULL = default
 
     owner = relationship("User", back_populates="organization")
     participants = relationship("Participant", back_populates="organization", cascade="all, delete-orphan")
