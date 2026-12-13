@@ -54,11 +54,7 @@ export function Icon({ name, size, title }: { name: IconName; size?: number; tit
   );
 }
 
-/** The CertifyPro mark: the landing page's lit window, its top-left corner stepped. */
+/** The CertifyPro mark: the brand logo (certificate_system/Logo.png), light on the dark shell. */
 export function BrandMark({ className = "brand-mark" }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M7 1h12v18H1V6h6z" fill="var(--accent)" />
-    </svg>
-  );
+  return <img className={className} src="/assets/logo-light-128.png" alt="" width={20} height={20} />;
 }
