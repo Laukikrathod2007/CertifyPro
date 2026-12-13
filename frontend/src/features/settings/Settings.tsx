@@ -284,9 +284,9 @@ function ApiSection() {
   -H "X-API-Key: cp_live_…" \\
   -H "Idempotency-Key: form-response-1042" \\
   -H "Content-Type: application/json" \\
-  -d '{"name": "Aarya Nehete",
-       "email": "aarya.nehete@example.org",
-       "event_name": "Impact 2k26"}'`}</pre>
+  -d '{"name": "Laukik Rathod",
+       "email": "laukik.rathod@example.org",
+       "event_name": "Orbit 2026"}'`}</pre>
         </div>
       </div>
 
