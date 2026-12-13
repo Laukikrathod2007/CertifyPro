@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 
 from dotenv import load_dotenv
 import pandas as pd
-from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from fastapi.responses import StreamingResponse
@@ -38,11 +38,14 @@ from PIL import Image, UnidentifiedImageError
 # Load project configuration before importing modules that read environment settings.
 load_dotenv(dotenv_path=Path(__file__).resolve().parent.parent / ".env")
 
-from . import models, org_templates, ratelimit
+from . import accounts, models, org_templates, ratelimit
 from .auth import (
     hash_password,
     verify_password,
     create_access_token,
+    create_reset_token,
+    user_for_reset_token,
+    RESET_TOKEN_EXPIRE_MINUTES,
     get_current_user,
 )
 from .template_routes import router as template_router
@@ -58,7 +61,7 @@ from .certificate_generator import (
 )
 from .storage import get_storage
 from .database import DATA_DIR, PROJECT_ROOT, SessionLocal, engine, get_db, init_db  # type: ignore[attr-defined]
-from .email_service import send_certificate_email
+from .email_service import send_account_email, send_certificate_email
 from .csv_import import parse_participant_csv_bytes, preview_participant_csv, read_participant_csv
 
 logger = logging.getLogger(__name__)
@@ -480,6 +483,73 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
         "token_type": "bearer",
         "user": {"email": user.email, "full_name": user.full_name},
     }
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: str
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str
+
+
+def _send_reset_email(email: str, name: str, link: str) -> None:
+    """Send the reset link. Runs after the response so timing never reveals whether
+    the address has an account, and a mail failure is logged, not shown."""
+    db = SessionLocal()
+    try:
+        minutes = RESET_TOKEN_EXPIRE_MINUTES
+        text_body = (
+            f"Hi {name or 'there'},\n\n"
+            f"Use this link to choose a new CertifyPro password. It works once and expires in {minutes} minutes:\n\n"
+            f"{link}\n\n"
+            "If you did not ask for this, ignore this email. Your password has not changed."
+        )
+        html_body = (
+            f"<p>Hi {html_escape(name or 'there')},</p>"
+            f"<p>Use this link to choose a new CertifyPro password. It works once and expires in {minutes} minutes.</p>"
+            f'<p><a href="{html_escape(link)}">Choose a new password</a></p>'
+            "<p>If you did not ask for this, ignore this email. Your password has not changed.</p>"
+        )
+        send_account_email(email, name, "Reset your CertifyPro password", text_body, html_body, db)
+    except Exception as exc:  # never surface mail errors to the caller
+        logging.getLogger(__name__).warning("Password reset email failed: %s", exc)
+    finally:
+        db.close()
+
+
+@app.post("/auth/forgot-password")
+def forgot_password(payload: ForgotPasswordRequest, request: Request, background: BackgroundTasks, db: Session = Depends(get_db)) -> Dict[str, Any]:
+    """Email a one-time reset link. The answer is the same whether or not the address has an account."""
+    email = payload.email.strip().lower()
+    ip = ratelimit.client_ip(request)
+    ratelimit.enforce((ratelimit.FORGOT_BY_ACCOUNT, email), (ratelimit.FORGOT_BY_IP, ip))
+    ratelimit.FORGOT_BY_ACCOUNT.record(email)
+    ratelimit.FORGOT_BY_IP.record(ip)
+    user = db.query(models.User).filter(models.User.email == email).first()
+    if user and user.is_active:
+        base = os.getenv("VERIFY_BASE_URL", "http://localhost:8000").rstrip("/")
+        link = f"{base}/reset-password?token={create_reset_token(user)}"
+        background.add_task(_send_reset_email, user.email, user.full_name or "", link)
+    return {"message": "If that email has an account, a reset link is on its way."}
+
+
+@app.post("/auth/reset-password")
+def reset_password(payload: ResetPasswordRequest, request: Request, db: Session = Depends(get_db)) -> Dict[str, Any]:
+    """Set a new password from a reset link. Each link works once."""
+    ip = ratelimit.client_ip(request)
+    ratelimit.enforce((ratelimit.LOGIN_BY_IP, ip))
+    user = user_for_reset_token(payload.token, db)
+    if user is None:
+        ratelimit.LOGIN_BY_IP.record(ip)
+        raise HTTPException(status_code=400, detail="This reset link is invalid or has expired. Ask for a new one.")
+    try:
+        accounts.set_password(db, user.email, payload.new_password)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    ratelimit.LOGIN_BY_ACCOUNT.clear(user.email)
+    return {"message": "Password updated. You can sign in now."}
 
 
 @app.get("/auth/me")
