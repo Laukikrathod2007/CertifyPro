@@ -78,6 +78,9 @@ services:
       # SIGNUP_OPEN=true for anyone. Leave both unset to keep signup closed.
       - key: SIGNUP_INVITE_CODES
         sync: false
+      # Optional, not listed here so a deploy never asks for them: set ADMIN_EMAILS (who may review
+      # access requests; default is the first account) and ACCESS_NOTIFY_EMAIL (where new-request
+      # emails go; default is the owner's sign-in address). See docs/ACCOUNTS.md.
       # Emails one organization may send per UTC day (0 = no limit). Brevo's free
       # plan allows 300/day in total across all organizations.
       - key: ORG_DAILY_EMAIL_LIMIT
