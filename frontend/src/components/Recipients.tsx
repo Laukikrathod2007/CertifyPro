@@ -247,7 +247,7 @@ export function RecipientDrawer({
         <div className="row-fields">
           <div className="field">
             <label htmlFor="d-event">Event label</label>
-            <input id="d-event" className="input" value={eventName} onChange={(e) => setEventName(e.target.value)} placeholder="e.g. Impact 2k26" />
+            <input id="d-event" className="input" value={eventName} onChange={(e) => setEventName(e.target.value)} placeholder="e.g. Orbit 2026" />
           </div>
           <div className="field">
             <label htmlFor="d-exp">Expires on</label>
