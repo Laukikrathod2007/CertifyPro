@@ -67,6 +67,26 @@ from .csv_import import parse_participant_csv_bytes, preview_participant_csv, re
 logger = logging.getLogger(__name__)
 
 
+def verify_base_url_warning() -> Optional[str]:
+    """Explain a VERIFY_BASE_URL that would put dead links in certificates, else None.
+
+    Every QR code and claim link is built from it. On Render, an onrender.com
+    address that is not this service's own address returns 404 for every scan.
+    """
+    verify = os.getenv("VERIFY_BASE_URL", "").strip()
+    own = os.getenv("RENDER_EXTERNAL_URL", "").strip()
+    if not verify or not own:
+        return None
+    verify_host = (urlparse(verify).hostname or "").lower()
+    own_host = (urlparse(own).hostname or "").lower()
+    if verify_host.endswith(".onrender.com") and verify_host != own_host:
+        return (
+            f"VERIFY_BASE_URL host '{verify_host}' is not this service ('{own_host}'). "
+            "QR codes and claim links in new certificates will not open. Set it to your public address."
+        )
+    return None
+
+
 def _validate_production_configuration() -> None:
     """Fail before serving traffic when essential production settings are absent."""
     production = os.getenv("ENVIRONMENT", "").lower() == "production" or bool(os.getenv("RENDER"))
@@ -88,6 +108,9 @@ def _validate_production_configuration() -> None:
     verify_url = os.getenv("VERIFY_BASE_URL", "").strip()
     if not verify_url.startswith("https://"):
         raise RuntimeError("VERIFY_BASE_URL must use HTTPS in production.")
+    warning = verify_base_url_warning()
+    if warning:
+        logging.getLogger(__name__).warning(warning)
     try:
         smtp_port = int(os.getenv("SMTP_PORT", "465"))
     except ValueError as exc:
