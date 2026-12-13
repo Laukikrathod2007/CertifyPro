@@ -604,3 +604,19 @@ pre.code { margin: 0; padding: 16px; border-radius: var(--radius-inner); backgro
   .text-action.small, a.card-link { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; min-width: 40px; }
   input[type="range"] { height: 40px; }
 }
+
+/* ---------- email design picker and preview ---------- */
+.etpl-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+.etpl { display: flex; flex-direction: column; gap: 6px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; color: var(--text); }
+.etpl-sw { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 10px; padding: 12px 14px; outline: 2px solid transparent; outline-offset: 2px; transition: outline-color var(--t-hover) ease; }
+.etpl:hover .etpl-sw { outline-color: var(--control); }
+.etpl[aria-pressed="true"] .etpl-sw { outline-color: var(--accent); }
+.etpl-card { display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 12px; border-radius: 6px; border-top: 3px solid transparent; }
+.etpl-card i { display: block; height: 5px; border-radius: 3px; }
+.etpl-card .etpl-btn { width: 38%; height: 8px; border-radius: 999px; margin-top: auto; }
+.etpl b { font-weight: 500; }
+.etpl-desc { color: var(--faint); font-size: 12px; line-height: 17px; }
+.mail-frame { border-radius: 12px; overflow: hidden; background: var(--sunken); }
+.mail-frame iframe { display: block; width: 100%; height: 760px; border: 0; background: transparent; }
+@media (max-width: 1100px) { .etpl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) { .mail-frame iframe { height: 880px; } }
