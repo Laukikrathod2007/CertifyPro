@@ -1,0 +1,90 @@
+name: Daily database backup
+
+# Dumps the production Postgres database every night and stores the compressed dump in
+# the private object-storage bucket under backups/. The repository is public, so the dump
+# is never kept as a GitHub artifact (anyone could download it).
+#
+# Set these in GitHub: Settings > Secrets and variables > Actions > New repository secret.
+#   BACKUP_DATABASE_URL    the DIRECT Postgres connection string (Neon "unpooled", ends with sslmode=require)
+#   R2_ENDPOINT            storage endpoint URL
+#   R2_ACCESS_KEY_ID       storage access key
+#   R2_SECRET_ACCESS_KEY   storage secret key
+#   R2_BUCKET_NAME         the private bucket (uploads)
+#   R2_REGION              bucket region (for example ap-southeast-1)
+on:
+  schedule:
+    - cron: "17 20 * * *"   # 20:17 UTC, 01:47 India time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Dump and upload
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      KEEP_BACKUPS: "14"
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ${{ secrets.R2_REGION }}
+      ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+      BUCKET: ${{ secrets.R2_BUCKET_NAME }}
+      DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+    steps:
+      - name: Check the secrets are set
+        run: |
+          missing=""
+          for name in DATABASE_URL AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION ENDPOINT BUCKET; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets for:$missing (see the comment at the top of this workflow)."
+            exit 1
+          fi
+
+      - name: Install the matching PostgreSQL client
+        run: |
+          # pg_dump must be at least as new as the server, so install the server's major version.
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common > /dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+          sudo apt-get install -y -qq postgresql-client-18 > /dev/null || sudo apt-get install -y -qq postgresql-client-17 > /dev/null
+          major=$(ls /usr/lib/postgresql | sort -n | tail -1)
+          echo "PG_BIN=/usr/lib/postgresql/$major/bin" >> "$GITHUB_ENV"
+          /usr/lib/postgresql/$major/bin/pg_dump --version
+
+      - name: Dump the database
+        run: |
+          set -euo pipefail
+          stamp=$(date -u +%Y%m%d_%H%M%S)
+          echo "FILE=certifypro_db_${stamp}.sql.gz" >> "$GITHUB_ENV"
+          "$PG_BIN/pg_dump" "$DATABASE_URL" --no-owner --no-privileges --format=plain | gzip -9 > "certifypro_db_${stamp}.sql.gz"
+          ls -lh "certifypro_db_${stamp}.sql.gz"
+          # a dump of an empty or unreachable database is tiny; refuse to store it as a good backup
+          test "$(stat -c %s "certifypro_db_${stamp}.sql.gz")" -gt 2000
+
+      - name: Upload to private storage
+        run: |
+          set -euo pipefail
+          aws configure set default.s3.addressing_style path
+          aws s3 cp "$FILE" "s3://$BUCKET/backups/$FILE" --endpoint-url "$ENDPOINT" --only-show-errors
+          echo "Uploaded backups/$FILE"
+
+      - name: Keep only the newest backups
+        run: |
+          set -euo pipefail
+          aws s3 ls "s3://$BUCKET/backups/" --endpoint-url "$ENDPOINT" | awk '{print $4}' | grep '^certifypro_db_' | sort > all.txt
+          total=$(wc -l < all.txt)
+          echo "$total backups stored"
+          if [ "$total" -gt "$KEEP_BACKUPS" ]; then
+            head -n $((total - KEEP_BACKUPS)) all.txt | while read -r old; do
+              aws s3 rm "s3://$BUCKET/backups/$old" --endpoint-url "$ENDPOINT" --only-show-errors
+              echo "Removed backups/$old"
+            done
+          fi
