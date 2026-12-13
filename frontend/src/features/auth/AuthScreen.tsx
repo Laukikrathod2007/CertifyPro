@@ -20,14 +20,14 @@ function Frame({ children, step }: { children: ReactNode; step?: string }) {
   return (
     <div className="auth2">
       <header className="auth2-top">
-        <a className="auth2-brand" href="/landing/">
+        <a className="auth2-brand" href="/">
           <BrandMark className="auth2-logo" />
           CertifyPro
         </a>
         <div className="auth2-top-r">
           {step ? <span className="mono-label">{step}</span> : null}
           <a className="mono-link" href="/landing/docs/">Docs ↗</a>
-          <a className="mono-link" href="/landing/">Back to site</a>
+          <a className="mono-link" href="/">Back to site</a>
         </div>
       </header>
       <main className="auth2-grid">
@@ -144,7 +144,7 @@ function LoginForm({ onToken, onForgot }: { onToken: (t: string) => Promise<void
         {error ? <div className="auth2-error" role="alert">{error}</div> : null}
         <Submit busy={busy} disabled={!email || !password}>Sign in</Submit>
       </form>
-      <p className="auth2-alt">No workspace yet? <a href="/landing/#access">Request access</a></p>
+      <p className="auth2-alt">No workspace yet? <a href="/#access">Request access</a></p>
     </>
   );
 }
@@ -289,7 +289,7 @@ function ResetForm() {
         <p className="mono-label">Account recovery</p>
         <h1 className="auth2-h">Link incomplete.</h1>
         <p className="auth2-sub">This address has no reset token. Open the link from your email again, or ask for a new one.</p>
-        <a className="auth2-textbtn" href="/">Back to sign in</a>
+        <a className="auth2-textbtn" href="/login">Back to sign in</a>
       </>
     );
   }
@@ -299,7 +299,7 @@ function ResetForm() {
         <p className="mono-label">Done</p>
         <h1 className="auth2-h">Password updated.</h1>
         <p className="auth2-sub">Sign in with your new password.</p>
-        <a className="auth2-btn" href="/">Sign in <span aria-hidden="true">&gt;</span></a>
+        <a className="auth2-btn" href="/login">Sign in <span aria-hidden="true">&gt;</span></a>
       </>
     );
   }
