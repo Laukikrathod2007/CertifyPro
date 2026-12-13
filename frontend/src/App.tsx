@@ -5,6 +5,7 @@ import { FeedbackProvider } from "./components/Feedback";
 import { BrandMark } from "./components/Icon";
 import { Shell } from "./components/Shell";
 import { AuthScreen } from "./features/auth/AuthScreen";
+import { AccessRequests } from "./features/access/AccessRequests";
 import { Certificates } from "./features/certificates/Certificates";
 import { Send } from "./features/delivery/Send";
 import { Import } from "./features/import/Import";
@@ -16,6 +17,7 @@ import { WorkspaceProvider } from "./lib/workspace";
 
 const titles: Record<string, string> = {
   "/dashboard": "Overview",
+  "/access-requests": "Access requests",
   "/editor": "Design",
   "/upload": "Import",
   "/email-queue": "Send",
@@ -28,7 +30,7 @@ function Gate() {
   const { phase } = useAuth();
   const location = useLocation();
   useEffect(() => {
-    const page = phase === "ready" ? titles[location.pathname] ?? "CertifyPro" : location.pathname === "/reset-password" ? "Reset password" : "Sign in";
+    const page = phase === "ready" ? titles[location.pathname] ?? "CertifyPro" : location.pathname === "/reset-password" ? "Reset password" : location.pathname === "/signup" ? "Create your account" : "Sign in";
     document.title = `${page} · CertifyPro`;
   }, [location.pathname, phase]);
 
@@ -41,7 +43,7 @@ function Gate() {
   }
   if (phase !== "ready") return <AuthScreen />;
   // /login and /setup are sign-in addresses; once signed in they lead to the dashboard.
-  if (location.pathname === "/setup" || location.pathname === "/login") return <Navigate to="/dashboard" replace />;
+  if (location.pathname === "/setup" || location.pathname === "/login" || location.pathname === "/signup") return <Navigate to="/dashboard" replace />;
   return (
     <WorkspaceProvider>
       <Shell>
@@ -57,6 +59,8 @@ const router = createBrowserRouter([
     children: [
       { path: "/dashboard", element: <Overview /> },
       { path: "/login", element: null },
+      { path: "/signup", element: null },
+      { path: "/access-requests", element: <AccessRequests /> },
       { path: "/setup", element: null },
       { path: "/editor", element: <Studio /> },
       { path: "/upload", element: <Import /> },
