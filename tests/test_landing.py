@@ -6,7 +6,7 @@ def test_landing_serves_html_without_login(client):
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/html")
     assert "<h1" in response.text
-    assert "Event certificates" in response.text
+    assert "Certificates" in response.text and "you can prove." in response.text
 
 
 def test_landing_without_trailing_slash_redirects(client):
