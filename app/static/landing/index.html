@@ -18,7 +18,7 @@
   <link rel="icon" type="image/png" href="assets/img/favicon-64.png">
   <link rel="preload" href="assets/fonts/newsreader-300.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/jetbrainsmono-400.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/css/page.css?v=11">
+  <link rel="stylesheet" href="assets/css/page.css?v=12">
   <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
@@ -400,7 +400,7 @@
         <details><summary>Can certificates go out automatically?<span class="pm"></span></summary><p class="ans">Yes: from each Google Form response, from a synced Google Sheet, or from anything that can send an HTTP request, including Zapier, Make and n8n through the API.</p></details>
         <details><summary>Can I use my own design?<span class="pm"></span></summary><p class="ans">Yes. Upload a PNG or JPG up to 10 MB; 1920 × 1357 px works best. Place the name, the event, the date and the issuer, in Helvetica, Times or Courier.</p></details>
         <details><summary>What if an email bounces?<span class="pm"></span></summary><p class="ans">Retry failed sends in one click, or give each person a backup address so the certificate reaches someone who can pass it on.</p></details>
-        <details><summary>How do I get an account?<span class="pm"></span></summary><p class="ans">Request access below. Each workspace has one admin account for now.</p></details>
+        <details><summary>How do I get an account?<span class="pm"></span></summary><p class="ans">Request access below. We review each request by hand and email you a personal link to create your account.</p></details>
       </div>
     </div>
   </section>
@@ -412,17 +412,32 @@
         <span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
         <div>
           <h2 id="cta-title" class="display d2" data-in>Your first batch,<br><span class="grad-text">this week.</span></h2>
-          <p class="lede" data-in style="--i:1">Tell us who it's for. We set up your workspace and its admin sign-in, and you send your first batch the same day.</p>
+          <p class="lede" data-in style="--i:1">Tell us who it's for. We review every request by hand, then email you a personal link to create your account.</p>
           <div class="facts" data-in style="--i:2"><span>Six templates included</span><span>Or upload your own design</span></div>
         </div>
-        <form class="form-card" id="access-form" data-ui data-in style="--i:1">
-          <div class="f"><label class="label" for="ws-name">Organization</label><input id="ws-name" value="Lumen Tech Society" maxlength="120" required></div>
+        <div>
+        <form class="form-card" id="access-form" data-ui data-in style="--i:1" novalidate>
+          <div class="f"><label class="label" for="rq-name">Your name</label><input id="rq-name" name="name" autocomplete="name" maxlength="200" required></div>
+          <div class="f"><label class="label" for="rq-email">Work email</label><input id="rq-email" name="email" type="email" autocomplete="email" maxlength="320" placeholder="you@organization.org" required></div>
+          <div class="f"><label class="label" for="rq-org">Organization</label><input id="rq-org" name="organization" autocomplete="organization" maxlength="200" placeholder="Lumen Tech Society" required></div>
           <div class="f"><span class="label" id="ws-kind-l">Mostly issuing for</span>
-            <div class="seg" role="group" aria-labelledby="ws-kind-l"><button type="button" aria-pressed="true" data-kind="events and courses">Events</button><button type="button" aria-pressed="false" data-kind="company training">Training</button></div>
+            <div class="seg" role="group" aria-labelledby="ws-kind-l"><button type="button" aria-pressed="true" data-kind="events">Events</button><button type="button" aria-pressed="false" data-kind="training">Training</button></div>
           </div>
+          <div class="f"><label class="label" for="rq-volume">Certificates a year</label>
+            <select id="rq-volume" name="volume"><option value="">Not sure yet</option><option value="under_500">Under 500</option><option value="500_5000">500 to 5,000</option><option value="over_5000">Over 5,000</option></select>
+          </div>
+          <div class="f"><label class="label" for="rq-msg">Anything we should know? <span style="text-transform:none;letter-spacing:0">(optional)</span></label><textarea id="rq-msg" name="message" rows="3" maxlength="1500"></textarea></div>
+          <div class="hp" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
+          <p class="err" id="access-error" role="alert" hidden></p>
           <button class="btn btn-light" type="submit">Request access <span class="chev" aria-hidden="true">&gt;</span></button>
-          <p class="note" id="access-note">Your request opens on LinkedIn, ready to send</p>
+          <p class="note" id="access-note">We review every request by hand and reply by email</p>
         </form>
+        <div class="form-card done" id="access-done" role="status" hidden>
+          <p class="label">Request received</p>
+          <h3 class="display d3">Thank you.</h3>
+          <p class="lede" id="access-done-text">We have your request. Check your inbox for a confirmation. We'll email you again once we have reviewed it.</p>
+        </div>
+        </div>
       </div>
     </div>
   </section>
@@ -466,6 +481,6 @@
   <div class="big-word" aria-hidden="true">CertifyPro</div>
 </footer>
 
-<script src="assets/js/page.js?v=10" defer></script>
+<script src="assets/js/page.js?v=11" defer></script>
 </body>
 </html>
