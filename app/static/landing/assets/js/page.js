@@ -1,7 +1,6 @@
 /* CertifyPro landing v4: the ASCII mark, the working panels and the motion. The page reads fine without it. */
 (() => {
-  const ACCESS_EMAIL = ""; // set an inbox to send requests by email; empty sends them through LinkedIn
-  const LINKEDIN = "https://www.linkedin.com/in/laukik-rathod-182337311/";
+    const LINKEDIN = "https://www.linkedin.com/in/laukik-rathod-182337311/";
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -375,25 +374,47 @@
     }
   });
 
-  /* ---------- access request becomes an email ---------- */
+  /* ---------- request access: saved on the server, owner is emailed ---------- */
   const seg = $$("#access-form .seg button");
   seg.forEach((b) => b.addEventListener("click", () => seg.forEach((x) => x.setAttribute("aria-pressed", String(x === b)))));
   const access = $("#access-form");
-  if (access) access.addEventListener("submit", (e) => {
+  if (access) access.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const org = $("#ws-name").value.trim();
-    if (!org) { $("#ws-name").focus(); return; }
+    const err = $("#access-error");
+    const submit = access.querySelector('button[type="submit"]');
+    const field = (id) => $(id).value.trim();
+    const say = (text) => { err.textContent = text; err.hidden = !text; };
+    const bad = (id) => { $(id).setAttribute("aria-invalid", "true"); $(id).focus(); };
+    ["#rq-name", "#rq-email", "#rq-org"].forEach((id) => $(id).removeAttribute("aria-invalid"));
+    say("");
+    if (field("#rq-name").length < 2) { say("Enter your name."); return bad("#rq-name"); }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(field("#rq-email"))) { say("Enter a valid email address."); return bad("#rq-email"); }
+    if (field("#rq-org").length < 2) { say("Enter your organization."); return bad("#rq-org"); }
     const kind = (seg.find((b) => b.getAttribute("aria-pressed") === "true") || seg[0]).dataset.kind;
-    const subject = `CertifyPro access for ${org}`;
-    const body = `Hello,\n\nWe'd like a CertifyPro workspace.\n\nOrganization: ${org}\nMostly issuing for: ${kind}\nRoughly how many certificates a year: \n\nThanks`;
-    if (ACCESS_EMAIL) { location.href = `mailto:${ACCESS_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`; return; }
-    // no inbox configured: copy the request and open LinkedIn, where it can be pasted into a message
-    const note = $("#access-note");
-    const text = `${subject}\n\n${body.replace(/^Hello,\n\n/, "")}`;
-    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(
-      () => { if (note) note.textContent = "Request copied. Paste it into the LinkedIn message."; },
-      () => { if (note) note.textContent = "Opening LinkedIn. Mention your organization in the message."; },
-    ).finally(() => window.open(LINKEDIN, "_blank", "noopener"));
+    const body = {
+      name: field("#rq-name"), email: field("#rq-email"), organization: field("#rq-org"), use_case: kind,
+      volume: $("#rq-volume").value || null, message: field("#rq-msg") || null, website: access.elements.website.value,
+    };
+    submit.disabled = true;
+    try {
+      const res = await fetch("/api/access-requests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (res.status === 429) { say("Too many requests from this connection. Please try again in a little while."); return; }
+      if (!res.ok) {
+        let detail = "";
+        try { const j = await res.json(); detail = typeof j.detail === "string" ? j.detail : ""; } catch (_) { /* keep the generic message */ }
+        say(detail || "Something in the form isn't right. Please check it and try again.");
+        return;
+      }
+      access.hidden = true;
+      const done = $("#access-done");
+      $("#access-done-text").textContent = `We have your request for ${body.organization}. Check ${body.email} for a confirmation. We'll email you again once we have reviewed it.`;
+      done.hidden = false;
+      done.scrollIntoView({ block: "center", behavior: "smooth" });
+    } catch (_) {
+      say("We couldn't reach the server. Check your connection and try again.");
+    } finally {
+      submit.disabled = false;
+    }
   });
 
   /* ---------- live status from this server ---------- */
