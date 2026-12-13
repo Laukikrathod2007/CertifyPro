@@ -64,6 +64,13 @@ def test_a_request_is_saved_and_both_people_are_emailed(client, db_session, owne
     assert "Orbit Society" in next(m for m in outbox if m["to"] == "owner@platform.test")["text"]
 
 
+def test_the_owner_email_uses_readable_labels(client, owner, outbox):
+    _submit(client)
+    text = next(m for m in outbox if m["to"] == "owner@platform.test")["text"]
+    assert "Events and courses" in text and "500 to 5,000" in text
+    assert "500_5000" not in text and "events\n" not in text
+
+
 def test_bad_input_is_rejected_with_a_clear_message(client, db_session, owner, outbox):
     assert _submit(client, email="not-an-email").status_code == 422
     assert _submit(client, name="A").status_code == 422
