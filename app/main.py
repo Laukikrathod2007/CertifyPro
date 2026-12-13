@@ -772,9 +772,75 @@ def _serve_app() -> FileResponse:
     return FileResponse(index_path, headers=headers)
 
 
-@app.get("/")
-def ui_home() -> FileResponse:
+_LANDING_RELATIVE = re.compile(r'(href|src|srcset|content)="(assets/|docs/|privacy/)')
+
+
+def _landing_home_html() -> Optional[str]:
+    """The landing page for the site root.
+
+    The landing files use paths relative to /landing/. Served at "/", those are
+    rewritten to absolute /landing/... paths (anchors such as #how stay as they
+    are, so in-page links keep working), the social image gets a full URL and a
+    canonical link is added.
+    """
+    page = landing_dir / "index.html"
+    if not page.is_file():
+        return None
+    html = page.read_text(encoding="utf-8")
+    html = _LANDING_RELATIVE.sub(lambda m: f'{m.group(1)}="/landing/{m.group(2)}', html)
+    site = os.getenv("VERIFY_BASE_URL", "").strip().rstrip("/")
+    if site.startswith("https://"):
+        html = html.replace('content="/landing/assets/img/og.png"', f'content="{site}/landing/assets/img/og.png"')
+        html = html.replace("</head>", f'  <link rel="canonical" href="{site}/">\n</head>', 1)
+    return html
+
+
+@app.get("/", include_in_schema=False)
+def site_home() -> Response:
+    """certifypro.cv lands on the marketing page; the product lives at /login and /dashboard."""
+    html = _landing_home_html()
+    if html is None:
+        return _serve_app()
+    return HTMLResponse(html, headers={"Cache-Control": "public, max-age=300"})
+
+
+@app.get("/dashboard", include_in_schema=False)
+def ui_dashboard() -> FileResponse:
     return _serve_app()
+
+
+@app.get("/login", include_in_schema=False)
+def ui_login() -> FileResponse:
+    return _serve_app()
+
+
+@app.get("/robots.txt", include_in_schema=False)
+def robots_txt() -> Response:
+    site = os.getenv("VERIFY_BASE_URL", "").strip().rstrip("/")
+    lines = [
+        "User-agent: *",
+        "Allow: /",
+        "Allow: /landing/",
+        "Disallow: /dashboard",
+        "Disallow: /login",
+        "Disallow: /reset-password",
+        "Disallow: /claim/",
+        "Disallow: /verify/",
+        "Disallow: /auth/",
+        "Disallow: /api/",
+    ]
+    if site:
+        lines.append(f"Sitemap: {site}/sitemap.xml")
+    return Response("\n".join(lines) + "\n", media_type="text/plain")
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+def sitemap_xml() -> Response:
+    site = os.getenv("VERIFY_BASE_URL", "").strip().rstrip("/")
+    paths = ["/", "/landing/docs/", "/landing/privacy/"]
+    urls = "".join(f"<url><loc>{html_escape(site + p)}</loc></url>" for p in paths)
+    xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>'
+    return Response(xml, media_type="application/xml")
 
 
 @app.get("/reset-password")
