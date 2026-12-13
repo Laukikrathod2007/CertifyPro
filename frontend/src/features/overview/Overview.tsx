@@ -16,6 +16,9 @@ export function Overview() {
   const { people, analytics, health, counts, refreshAll } = useWorkspace();
   const { org } = useAuth();
   const [picked, setPicked] = useState<Participant | null>(null);
+  const tpl = useTemplateImage();
+  // The organization's own template decides this; /health only knows the shared default.
+  const hasDesign = tpl.state === "ready" || (tpl.state === "loading" && !!health.data?.template_set);
   const list = people.data ?? [];
   const loading = people.loading && !people.data;
 
@@ -45,7 +48,7 @@ export function Overview() {
 
   const primary = (() => {
     if (loading) return null;
-    if (health.data && !health.data.template_set)
+    if (tpl.state === "missing")
       return (
         <Link className="btn btn-primary" to="/editor">
           Choose a design
@@ -97,7 +100,7 @@ export function Overview() {
       />
 
       {counts.total === 0 && !loading && !people.error ? (
-        <FirstRun templateSet={!!health.data?.template_set} emailReady={!!health.data?.credentials_ok} />
+        <FirstRun templateSet={hasDesign} emailReady={!!health.data?.credentials_ok} />
       ) : (
         <div className="overview-grid">
           <div className="stack" style={{ minWidth: 0 }}>
@@ -277,7 +280,7 @@ export function Overview() {
 
             <div>
               <h2 className="rail-title">Current design</h2>
-              <DesignCard sample={list.find((p) => stageOf(p) === "pending") ?? list[0]} />
+              <DesignCard tpl={tpl} sample={list.find((p) => stageOf(p) === "pending") ?? list[0]} />
             </div>
           </aside>
         </div>
@@ -329,8 +332,7 @@ function Funnel({ total, delivered, opened, claimed }: { total: number; delivere
   );
 }
 
-function DesignCard({ sample }: { sample?: Participant }) {
-  const tpl = useTemplateImage();
+function DesignCard({ sample, tpl }: { sample?: Participant; tpl: ReturnType<typeof useTemplateImage> }) {
   const layout = useResource(() => getJson<Layout>("/layout"));
   const name = sample ? personName(sample) : "Recipient Name";
   return (
