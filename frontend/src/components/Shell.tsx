@@ -101,9 +101,9 @@ export function Shell({ children }: { children: ReactNode }) {
             <Icon name="settings" />
             <span>Settings</span>
           </NavLink>
-          <a className="nav-item" href="/docs" target="_blank" rel="noreferrer">
+          <a className="nav-item" href="/landing/docs/" target="_blank" rel="noreferrer">
             <Icon name="docs" />
-            <span>API reference</span>
+            <span>Documentation</span>
           </a>
           <div className="user-row">
             <span className="avatar" style={{ background: "var(--raised)", color: "var(--text)" }} aria-hidden="true">
