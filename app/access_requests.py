@@ -35,6 +35,8 @@ INVITE_PREFIX = "cpi_"
 INVITE_DAYS = 7
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 STATUSES = ("pending", "approved", "declined", "registered")
+USE_LABELS = {"events": "Events and courses", "training": "Company training", "other": "Something else"}
+VOLUME_LABELS = {"under_500": "Under 500", "500_5000": "500 to 5,000", "over_5000": "Over 5,000"}
 ACK = {"ok": True, "message": "Thanks, your request is in. We'll email you at that address once we have reviewed it."}
 
 
@@ -158,7 +160,7 @@ def _owner_mail(row: models.AccessRequest):
     link = f"{_base_url()}/access-requests"
     lines = [
         ("Name", row.name), ("Email", row.email), ("Organization", row.organization), ("Role", row.role or "-"),
-        ("Issuing for", row.use_case or "-"), ("Certificates per year", row.volume or "-"),
+        ("Issuing for", USE_LABELS.get(row.use_case or "", "-")), ("Certificates per year", VOLUME_LABELS.get(row.volume or "", "-")),
     ]
     body = "<br/>".join(f"<b>{escape(k)}:</b> {escape(v)}" for k, v in lines)
     if row.message:
