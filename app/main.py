@@ -3121,6 +3121,22 @@ def restore_certificate(participant_id: int, db: Session = Depends(get_db), curr
     return {"status": "ok", "message": f"Certificate for {p.name} has been restored"}
 
 
+@app.post("/participants/{participant_id}/resend")
+def resend_certificate(participant_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(require_organization)) -> Dict[str, Any]:
+    """Queue one person's certificate to be sent again.
+
+    The person goes back to "pending". The next send builds a fresh PDF, with the
+    current verification address and design, and emails it. Nothing is sent here.
+    """
+    if _owner_has_active_job(db, current_user.id):
+        raise HTTPException(status_code=409, detail="Wait for the email dispatch to finish before queueing a resend.")
+    p = _owned_participant(db, current_user, participant_id)
+    p.status = "pending"
+    p.error_message = None
+    db.commit()
+    return {"status": "ok", "message": f"{p.name} is queued to be sent again"}
+
+
 class SetExpiryRequest(BaseModel):
     expires_at: Optional[str] = None   # ISO date string: "2027-12-31"
     event_name: Optional[str] = None   # event label for the batch
