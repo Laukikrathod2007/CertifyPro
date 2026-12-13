@@ -61,7 +61,7 @@ from .certificate_generator import (
 )
 from .storage import get_storage
 from .database import DATA_DIR, PROJECT_ROOT, SessionLocal, engine, get_db, init_db  # type: ignore[attr-defined]
-from .email_service import send_account_email, send_certificate_email
+from .email_service import build_branded_email, send_account_email, send_certificate_email
 from .csv_import import parse_participant_csv_bytes, preview_participant_csv, read_participant_csv
 
 logger = logging.getLogger(__name__)
@@ -529,11 +529,15 @@ def _send_reset_email(email: str, name: str, link: str) -> None:
             f"{link}\n\n"
             "If you did not ask for this, ignore this email. Your password has not changed."
         )
-        html_body = (
-            f"<p>Hi {html_escape(name or 'there')},</p>"
-            f"<p>Use this link to choose a new CertifyPro password. It works once and expires in {minutes} minutes.</p>"
-            f'<p><a href="{html_escape(link)}">Choose a new password</a></p>'
-            "<p>If you did not ask for this, ignore this email. Your password has not changed.</p>"
+        html_body = build_branded_email(
+            heading="Choose a new password",
+            label="Account recovery",
+            greeting=f"Hi {html_escape(name or 'there')},",
+            body_html=f"Use the button below to choose a new CertifyPro password. It works once and expires in {minutes} minutes.",
+            button_url=html_escape(link, quote=True),
+            button_text="Reset password",
+            notes=["If you did not ask for this, ignore this email. Your password has not changed."],
+            preheader=f"Reset link, valid for {minutes} minutes.",
         )
         send_account_email(email, name, "Reset your CertifyPro password", text_body, html_body, db)
     except Exception as exc:  # never surface mail errors to the caller
