@@ -2414,7 +2414,7 @@ def retry_failed(payload: SendEmailsRequest = None, db: Session = Depends(get_db
             participant.storage_key = storage_key
             participant.certificate_file = os.path.basename(legacy_path) if legacy_path else None
 
-            send_certificate_email(
+            provider_used = send_certificate_email(
                 display_name=display_name,
                 recipient_email=email,
                 **_email_pdf_args(storage_key, legacy_path),
@@ -2435,6 +2435,7 @@ def retry_failed(payload: SendEmailsRequest = None, db: Session = Depends(get_db
                 participant_id=participant.id,
                 status="sent",
                 error_message=None,
+                provider=provider_used,
             )
             db.add(attempt)
             db.commit()
@@ -2647,8 +2648,9 @@ def _run_email_job(job_id: str, subject: Optional[str], message_body: Optional[s
                     continue
 
                 attempt_status = "sent"
+                provider_used = None
                 try:
-                    send_certificate_email(
+                    provider_used = send_certificate_email(
                         display_name=display_name,
                         recipient_email=email,
                         **_email_pdf_args(storage_key, legacy_path),
@@ -2669,7 +2671,7 @@ def _run_email_job(job_id: str, subject: Optional[str], message_body: Optional[s
                         try:
                             backup_sub = f"[Backup Delivery: {name}] {subject}" if subject else f"Certificate for {name} (Backup Delivery)"
                             backup_body = f"Primary delivery to {email} failed ({primary_msg}). Routing credential to designated backup contact.\n\n" + (message_body or "")
-                            send_certificate_email(
+                            provider_used = send_certificate_email(
                                 display_name=f"{display_name} (Backup Delivery)",
                                 recipient_email=backup,
                                 **_email_pdf_args(storage_key, legacy_path),
@@ -2696,6 +2698,7 @@ def _run_email_job(job_id: str, subject: Optional[str], message_body: Optional[s
                     participant_id=participant.id,
                     status=attempt_status,
                     error_message=participant.error_message,
+                    provider=provider_used,
                 )
                 db.add(attempt)
                 db.add(participant)
