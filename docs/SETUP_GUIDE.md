@@ -1,5 +1,7 @@
 # What is left to set up (step by step)
 
+Steps 3 and 4 are done. The final section, "Before you rely on it", is the last checklist.
+
 Everything in the app works today. These steps are the parts only you can do, because they need your
 accounts or your inbox. Do them in this order. Each one is independent, so you can stop after any step.
 
@@ -84,3 +86,21 @@ commit and push.
   Render (comma separated) and give a code to each person. Setting `SIGNUP_OPEN=true` opens public signup.
 - **Free-plan limits.** The free Render service sleeps when idle (the first visit can take about a minute),
   and Brevo's free plan has a daily send limit. Paid plans remove both.
+
+---
+
+## Before you rely on it (the last checklist)
+
+Do these once. They are what makes it safe to use anytime, from anywhere.
+
+1. **Keep the server awake and get alerts.** In UptimeRobot, make sure one monitor checks `https://certifypro.cv/ready`
+   every 5 minutes and emails you when it fails. This also stops Render's free plan from sleeping.
+2. **Protect the domain.** At your `.cv` registrar turn on **auto-renew** and add a calendar reminder two months before
+   the renewal date. If the domain lapses, the website, every QR code and all email sending stop.
+3. **Save your settings somewhere safe.** In a password manager, keep every value from Render's Environment tab, your Neon
+   connection string, and the logins for GitHub, Render, Neon, Brevo and the registrar. Turn on two-step sign-in on each.
+4. **Try a restore once.** Make a throwaway Neon branch and restore the newest backup into it, following
+   [docs/RUNBOOK.md](RUNBOOK.md) section 4. Then delete the branch. This proves the backups work before you need them.
+5. **Rename the organization** in Settings from "fsaas" to your real name, if you have not already.
+6. **Run one real batch** of 5 to 10 people (a few on Gmail) and check the email, PDF, QR code and claim page on a phone.
+7. **Read the runbook once**, so you know where each thing lives: [docs/RUNBOOK.md](RUNBOOK.md).
