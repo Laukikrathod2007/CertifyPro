@@ -68,6 +68,8 @@ export function isExpired(p: Participant, now = Date.now()): boolean {
 export function stageOf(p: Participant): Stage {
   if (p.is_revoked) return "revoked";
   if (isExpired(p)) return "expired";
+  // Queued to be sent again: waiting beats an earlier open or claim until it is delivered.
+  if (p.status === "pending") return "pending";
   if (p.claimed_at) return "claimed";
   if (p.email_opened_at) return "opened";
   if (p.status === "failed") return "failed";
