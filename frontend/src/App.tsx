@@ -28,8 +28,9 @@ function Gate() {
   const { phase } = useAuth();
   const location = useLocation();
   useEffect(() => {
-    document.title = `${titles[location.pathname] ?? "CertifyPro"} · CertifyPro`;
-  }, [location.pathname]);
+    const page = phase === "ready" ? titles[location.pathname] ?? "CertifyPro" : location.pathname === "/reset-password" ? "Reset password" : "Sign in";
+    document.title = `${page} · CertifyPro`;
+  }, [location.pathname, phase]);
 
   if (phase === "checking") {
     return (
