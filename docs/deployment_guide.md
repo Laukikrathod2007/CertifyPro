@@ -875,3 +875,12 @@ sentry_sdk.init(dsn="your-dsn")
 ---
 
 **Next:** Test everything locally, then deploy to production! 🚀
+
+
+## VERIFY_BASE_URL must be your public address
+
+Every QR code, claim link and password reset link is built from `VERIFY_BASE_URL`. Set it to the address people
+actually open (for example `https://certifypro.cv`), not a guessed `onrender.com` name. On Render the server logs a
+warning at startup when the value is an `onrender.com` host that is not this service's own
+(`RENDER_EXTERNAL_URL`). Certificates already generated keep the address they were built with, so fix the value
+before sending, and resend any test certificates made with the wrong one.
