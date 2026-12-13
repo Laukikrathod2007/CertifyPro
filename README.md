@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src="app/static/favicon.svg" alt="CertifyPro" width="72" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="app/static/assets/logo-light-512.png">
+  <img src="app/static/assets/logo-dark-512.png" alt="CertifyPro logo" width="110">
+</picture>
 
 # CertifyPro
 
@@ -17,10 +20,14 @@ Anyone who scans the code sees, on your page, that it is real.
 
 ## Trailer
 
-A walkthrough of about two minutes of the whole flow, from requesting an account to revoking a certificate. It has no narration, and
-every name in it is fictional. Click the image to play the video (GitHub opens it in its own player).
+A walkthrough of about two minutes of the whole flow, from requesting an account to revoking a certificate. It has no
+narration, and every name in it is fictional.
 
-[![CertifyPro trailer](docs/media/trailer-thumbnail.png)](docs/media/CertifyPro_trailer.mp4)
+<video src="https://github.com/Laukikrathod2007/CertifyPro/raw/main/docs/media/CertifyPro_trailer.mp4" poster="docs/media/trailer-thumbnail.png" controls muted width="100%"></video>
+
+If the player does not load, here is a sped-up preview (click it for the full video with music):
+
+[![CertifyPro trailer, sped-up preview](docs/media/trailer-preview.gif)](docs/media/CertifyPro_trailer.mp4)
 
 ## How it works
 
