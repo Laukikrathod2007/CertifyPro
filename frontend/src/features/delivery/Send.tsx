@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { useAuth } from "../../auth/AuthContext";
 import { BlockError, Spinner, useConfirm, useToast } from "../../components/Feedback";
 import { Icon } from "../../components/Icon";
 import { Avatar } from "../../components/Recipients";
 import { TitleRow } from "../../components/Shell";
 import { getJson, sendJson } from "../../lib/api";
 import { int, personName, stageOf } from "../../lib/format";
-import type { Job, Quota, QuotaEntry } from "../../lib/types";
+import type { EmailDesign, EmailDesigns, Job, Quota, QuotaEntry } from "../../lib/types";
 import { useResource } from "../../lib/useResource";
 import { useWorkspace } from "../../lib/workspace";
 
@@ -60,7 +59,6 @@ function useJob() {
 }
 
 export function Send() {
-  const { org } = useAuth();
   const { people, counts, health, refreshAll } = useWorkspace();
   const toast = useToast();
   const confirm = useConfirm();
@@ -191,37 +189,7 @@ export function Send() {
             </div>
           </section>
 
-          <section className="panel" aria-labelledby="email-preview-title">
-            <header>
-              <h2 id="email-preview-title">How it arrives</h2>
-              <span className="meta">{next ? `For ${personName(next)}` : "With a sample name"}</span>
-            </header>
-            <div className="mail" data-ui>
-              <div className="mail-head">
-                <div className="row" style={{ gap: 10 }}>
-                  <Avatar name={org?.name ?? "CertifyPro"} size={36} />
-                  <div className="cell-two" style={{ minWidth: 0 }}>
-                    <b>{org?.name ?? "Your organization"}</b>
-                    <span>to {next?.email ?? "recipient@example.org"}</span>
-                  </div>
-                </div>
-                <b className="mail-subject">{subject || "(no subject)"}</b>
-              </div>
-              <div className="mail-body">
-                <p>Dear {next ? personName(next) : "Laukik Rathod"},</p>
-                {body.split(/\n{2,}/).map((para, i) => (
-                  <p key={i} style={{ whiteSpace: "pre-line" }}>
-                    {para}
-                  </p>
-                ))}
-                <p>Your certificate ({next ? personName(next) : "Laukik Rathod"}) is attached as a PDF.</p>
-                <span className="mail-btn">View your certificate</span>
-                <p className="mail-attach">
-                  <Icon name="file" /> certificate.pdf
-                </p>
-              </div>
-            </div>
-          </section>
+          <EmailDesigner subject={subject} body={body} name={next ? personName(next) : undefined} />
         </div>
 
         <aside className="work-side" aria-label="Delivery">
@@ -339,4 +307,102 @@ function QuotaList({ quota, pending }: { quota: Quota | null; pending: number })
       ) : null}
     </div>
   );
+}
+
+/** Choose one of the email designs and see the real email, rendered by the server. */
+function EmailDesigner({ subject, body, name }: { subject: string; body: string; name?: string }) {
+  const toast = useToast();
+  const designs = useResource(() => getJson<EmailDesigns>("/email-templates"));
+  const [picked, setPicked] = useState<string | null>(null);
+  const [html, setHtml] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const selected = picked ?? designs.data?.selected ?? null;
+
+  useEffect(() => {
+    if (!selected) return;
+    let live = true;
+    const t = window.setTimeout(async () => {
+      try {
+        const r = await sendJson<{ html: string }>("/email-preview", "POST", { template: selected, subject, message_body: body, name });
+        if (live) {
+          setHtml(forPreview(r.html));
+          setFailed(false);
+        }
+      } catch {
+        if (live) setFailed(true);
+      }
+    }, 350);
+    return () => {
+      live = false;
+      window.clearTimeout(t);
+    };
+  }, [selected, subject, body, name]);
+
+  const choose = async (d: EmailDesign) => {
+    if (d.id === selected) return;
+    const before = selected;
+    setPicked(d.id);
+    try {
+      await sendJson("/email-template", "PUT", { template: d.id });
+      toast.ok(`${d.name} will be used for every certificate email.`);
+    } catch (e) {
+      setPicked(before);
+      toast.err(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  return (
+    <section className="panel" aria-labelledby="email-preview-title">
+      <header>
+        <h2 id="email-preview-title">Email design</h2>
+        <span className="meta">{name ? `Previewed for ${name}` : "Previewed with a sample name"}</span>
+      </header>
+      {designs.error ? (
+        <BlockError message="Couldn't load the email designs." onRetry={designs.reload} />
+      ) : (
+        <>
+          <div className="etpl-grid" role="group" aria-label="Email design">
+            {(designs.data?.templates ?? []).map((d) => (
+              <button key={d.id} type="button" className="etpl" aria-pressed={d.id === selected} onClick={() => void choose(d)}>
+                <span className="etpl-sw" style={{ background: d.swatch.ground }} aria-hidden="true">
+                  <span className="etpl-card" style={{ background: d.swatch.card, borderTopColor: d.swatch.accent ?? "transparent" }}>
+                    <i style={{ background: d.swatch.ink, width: "62%" }} />
+                    <i style={{ background: d.swatch.muted, width: "88%", height: 3 }} />
+                    <i style={{ background: d.swatch.muted, width: "70%", height: 3 }} />
+                    <i className="etpl-btn" style={{ background: d.swatch.button }} />
+                  </span>
+                </span>
+                <b>{d.name}</b>
+                <span className="etpl-desc">{d.description}</span>
+              </button>
+            ))}
+          </div>
+          <div className="mail-frame">
+            {failed ? (
+              <p className="muted" style={{ padding: 20 }}>Couldn't render the preview. The email will still send.</p>
+            ) : html ? (
+              <iframe title="Email preview" srcDoc={html} sandbox="" />
+            ) : (
+              <p className="muted" style={{ padding: 20 }}>Loading…</p>
+            )}
+          </div>
+          <p className="hint" style={{ marginTop: 10 }}>
+            This is the email as it is sent, with the logo, message and claim button. The design applies to your whole organization.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Show the server's email inside the page. The real email links its logo on the public
+ * address, which the page's own security policy blocks, so the preview loads the same file
+ * from this server. The viewport tag is for phones opening the email; inside a frame it
+ * would make the email lay out wider than the frame.
+ */
+function forPreview(html: string): string {
+  return html
+    .replace(/<meta[^>]*name="viewport"[^>]*>/i, "")
+    .replace(/https?:\/\/[^"'\s)]+(\/landing\/assets\/img\/)/g, "$1");
 }
