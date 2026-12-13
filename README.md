@@ -1,114 +1,52 @@
-# CertifyPro 🎓
+# CertifyPro
 
-**CertifyPro** is a lightweight, high-performance certificate generation and automated dispatch system. Built with **FastAPI** and **Vanilla JS**, it allows organizations to design, mass-generate, and email personalized certificates in seconds.
+Certificates anyone can verify. Design a certificate once, import your attendee list, and every person gets a PDF
+with its own QR code by email. Anyone who scans the QR code sees, on your page, that it is real.
 
-Developed and maintained by **Laukik Rathod**.
+Live at **https://certifypro.cv**. Built and run by Laukik Rathod.
 
-For an evidence-based description of current behavior and the prioritized reliability roadmap, see [implementation status and roadmap](docs/implementation_status.md).
-The longer competitor benchmark and production learning path are in [competitive product strategy](docs/competitive_product_strategy.md).
+## What it does
+- **Design:** pick a built-in design or upload your own, and place the name by dragging it on a live preview.
+- **Import:** CSV or Google Sheet, with a dry run that flags duplicates and bad rows before anything is created.
+- **Send:** background sending with progress, retry of failures, a daily limit per organization, and four email
+  designs (Midnight, Ivory, Amber, Minimal) to choose from.
+- **Verify and claim:** every certificate has a public verify page and a claim page (download, LinkedIn, share).
+  Certificates can be revoked or given an expiry.
+- **Accounts:** invite-only. Visitors request access on the website, the owner approves, and the person receives a
+  personal single-use sign-up link. See [docs/ACCOUNTS.md](docs/ACCOUNTS.md).
+- **Automation:** revocable API keys and a Google Forms starter issue one certificate per form response.
 
-Integration automation status and Google Forms setup are documented in [the integrations guide](docs/integrations/README.md). The dashboard can create/revoke keys, and an idempotent form event can generate and send one recipient's certificate.
-Production configuration, deployment limits, and the mandatory staging gate are documented in [the deployment guide](docs/deployment_guide.md).
-We keep research, roadmap, and implementation notes in separate folders under `docs/research/`, `docs/roadmap/`, and `docs/engineering-log/`.
+## How it is built
+| Part | Technology |
+|---|---|
+| Server | Python 3.11, FastAPI, SQLAlchemy, Alembic, ReportLab |
+| Dashboard | React, TypeScript, Vite (built into `app/static`) |
+| Website | Static pages in `app/static/landing` (source in the separate CertifyPro_Landing project) |
+| Database | PostgreSQL on Neon (SQLite locally) |
+| Files | S3-compatible object storage on Neon (local folder when developing) |
+| Email | Brevo, with Resend or Gmail SMTP as fallbacks |
+| Hosting | Render, deployed automatically from the `main` branch once CI passes |
 
----
-
-## 🚀 Features
-
-- **Live Layout Editor**: Drag-and-drop name placement with a real-time preview canvas.
-- **Resolution Independence**: Uses a ratio-based coordinate system (0–1) ensuring that certificates look identical on any template resolution.
-- **Bulk Processing**: Import hundreds of participants via CSV and generate PDFs in seconds.
-- **Automated Dispatch**: Integrated SMTP engine for bulk emailing with PDF attachments and rate-limit handling.
-- **Persistent Job Records**: Dispatch progress and expiring worker leases are stored in the database so queued work can be reclaimed after process failure.
-- **Event-Triggered Issuing**: The Google Forms starter and shared API can issue only the recipient associated with an idempotent source event.
-- **Production Setup**: PostgreSQL, versioned Alembic migrations, paid Render compute, persistent storage, and a configured authenticated SMTP provider are required in production.
-- **Operational Limits Documented**: Delivery remains at-least-once across ambiguous SMTP failures; certificate files/layout use mounted local storage and are not shared across service instances.
-
----
-
-## 🛠️ Tech Stack
-
-- **Backend**: Python 3.11+, FastAPI, SQLAlchemy, Alembic, ReportLab (PDF Engine).
-- **Frontend**: Vanilla JavaScript (ES6+), HTML5, CSS3 (Modular design).
-- **Database**: SQLite for local development; PostgreSQL for production.
-- **Storage**: JSON for layout configuration artifacts.
-
----
-
-## 📦 Project Structure
-
-```text
-certificate_system/
-├── app/
-│   ├── static/             # Frontend assets (HTML/JS/CSS)
-│   ├── main.py             # FastAPI entry point & API routes
-│   ├── certificate_generator.py # PDF rendering logic (ReportLab)
-│   ├── email_service.py    # SMTP dispatch engine
-│   ├── models.py           # SQLAlchemy database schemas
-│   └── database.py         # DB connection & migration readiness
-├── migrations/             # Versioned Alembic schema history
-├── integrations/           # External trigger recipes
-├── templates/              # Certificate PNG templates
-├── generated/              # Output directory for generated PDFs
-├── .env                    # System environment variables (SMTP creds)
-├── layout.json            # Persisted layout configuration (ratios)
-└── start_dashboard.bat     # Windows one-click launcher
+## Run it on your computer
 ```
-
----
-
-## 🔧 Installation & Setup
-
-### 1. Prerequisites
-- Python 3.11 or higher installed on your system.
-- A Gmail account with 2-Step Verification enabled for **App Passwords**.
-
-### 2. Environment Configuration
-Create a `.env` file in the root directory:
-```env
-SENDER_EMAIL=your-email@gmail.com
-APP_PASSWORD=your-16-char-app-password
-```
-
-### 3. Installation
-```powershell
-# Clone the repository
-git clone https://github.com/Laukikrathod2007/CertifyPro.git
-cd CertifyPro/certificate_system
-
-# Install dependencies
+python -m venv .venv
+.venv\Scripts\activate
 pip install -r requirements.txt
-
-# Initialize or upgrade your local database before first launch
-alembic upgrade head
+cd frontend && npm ci && npm run build && cd ..
+python -m uvicorn app.main:app --port 8002
 ```
+Then open http://127.0.0.1:8002 (or double-click `start_dashboard.bat`). Copy `.env.example` to `.env` first.
+Run the tests with `python -m pytest`.
 
-### 4. Running the Application
-Simply double-click the `start_dashboard.bat` file or run:
-```powershell
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8002
-```
-Access the dashboard at: **http://127.0.0.1:8002**
+## Documentation
+| If you want to | Read |
+|---|---|
+| Run and look after the live service | [docs/RUNBOOK.md](docs/RUNBOOK.md) |
+| Finish the one-time setup steps | [docs/SETUP_GUIDE.md](docs/SETUP_GUIDE.md) |
+| Understand accounts, access requests and password reset | [docs/ACCOUNTS.md](docs/ACCOUNTS.md) |
+| Deploy or change configuration | [docs/deployment_guide.md](docs/deployment_guide.md) |
+| Restore a backup | [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) and the runbook |
+| Use the API and Google Forms | [docs/integrations/README.md](docs/integrations/README.md) |
 
----
-
-## 📊 CSV Format Requirement
-The system expects a standard `.csv` file with the following headers:
-| Name | Email |
-| :--- | :--- |
-| John Doe | john@example.com |
-| Laukik Rathod | laukik@example.com |
-
----
-
-## 🏗️ Technical Implementation Notes
-
-- **Coordinate System**: Unlike traditional pixel-based systems, CertifyPro stores layout data as float ratios. This prevents the "coordinate desync" bug where preview positions don't match final PDF exports across different image resolutions.
-- **Concurrency**: Bulk uploads use optimized Pandas `to_sql` batches for near-instant ingestion, even with large participant lists.
-- **State Management**: The frontend maintains a dedicated state object `S` that synchronizes the canvas coordinate system with the backend JSON schema.
-
----
-
-## 👤 Author
-**Laukik Rathod**  
-[GitHub](https://github.com/Laukikrathod2007) | [Project Repository](https://github.com/Laukikrathod2007/CertifyPro)
+Older planning notes and session summaries are kept in [docs/archive](docs/archive) and the other folders under `docs/`.
+They describe how the project was built, not how it works today.
