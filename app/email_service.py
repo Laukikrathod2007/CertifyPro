@@ -294,6 +294,109 @@ def _build_text_body(
     return plain_body
 
 
+# Brand colours, as in the product: night ground, one tone up for the card, warm ink.
+_GROUND, _CARD, _WELL, _RULE = "#0d0b0a", "#171412", "#120f0d", "#221e1a"
+_INK, _MUTED, _FAINT = "#f1ece4", "#b9b1a6", "#998f84"
+_SERIF = "Newsreader, 'Iowan Old Style', Georgia, 'Times New Roman', serif"
+_SANS = "Switzer, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+_MONO = "'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace"
+
+
+def _site_base() -> str:
+    """Public https address used for the logo image; empty when not configured."""
+    site = (os.getenv("VERIFY_BASE_URL") or "").strip().rstrip("/")
+    return site if site.startswith("https://") else ""
+
+
+def build_branded_email(
+    *,
+    heading: str,
+    label: str,
+    greeting: str,
+    body_html: str,
+    holder_label: Optional[str] = None,
+    holder_value: Optional[str] = None,
+    button_url: Optional[str] = None,
+    button_text: Optional[str] = None,
+    notes: Optional[list] = None,
+    preheader: str = "",
+    tracking_pixel_url: Optional[str] = None,
+) -> str:
+    """One CertifyPro email layout for every message the product sends.
+
+    Built from tables with inline styles and explicit background colours so it
+    renders the same in Gmail, Outlook and Apple Mail, light or dark mode. All
+    caller text must already be HTML-escaped.
+    """
+    site = _site_base()
+    logo = (
+        f'<img src="{escape(site, quote=True)}/landing/assets/img/logo-light-128.png" width="26" height="26" '
+        f'alt="" style="display:inline-block;vertical-align:middle;border:0;margin-right:10px;" />'
+        if site else ""
+    )
+    holder = ""
+    if holder_value:
+        holder = f"""
+              <tr><td style="padding:8px 40px 0;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+                  <td bgcolor="{_WELL}" style="background:{_WELL};border-radius:12px;padding:18px 22px;">
+                    <div style="font-family:{_MONO};font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:{_FAINT};">{holder_label or ""}</div>
+                    <div style="font-family:{_SERIF};font-size:26px;line-height:1.25;color:{_INK};margin-top:6px;">{holder_value}</div>
+                  </td>
+                </tr></table>
+              </td></tr>"""
+    button = ""
+    if button_url and button_text:
+        button = f"""
+              <tr><td align="left" style="padding:28px 40px 0;">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+                  <td bgcolor="{_INK}" style="background:{_INK};border-radius:999px;">
+                    <a href="{button_url}" style="display:inline-block;padding:14px 28px;font-family:{_SANS};font-size:15px;font-weight:600;color:{_WELL};text-decoration:none;border-radius:999px;">{button_text}&nbsp;&rarr;</a>
+                  </td>
+                </tr></table>
+              </td></tr>"""
+    note_rows = "".join(
+        f'<tr><td style="padding:14px 40px 0;font-family:{_SANS};font-size:13px;line-height:1.65;color:{_FAINT};">{n}</td></tr>'
+        for n in (notes or [])
+    )
+    pixel = (
+        f'<img src="{tracking_pixel_url}" width="1" height="1" alt="" style="display:block;border:0;width:1px;height:1px;" />'
+        if tracking_pixel_url else ""
+    )
+    return f"""<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="supported-color-schemes" content="dark light" />
+    <title>{heading}</title>
+  </head>
+  <body style="margin:0;padding:0;background:{_GROUND};">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:{_GROUND};">{preheader}</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{_GROUND}" style="background:{_GROUND};">
+      <tr><td align="center" style="padding:40px 16px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+          <tr><td style="padding:0 4px 20px;font-family:{_SANS};font-size:17px;font-weight:600;letter-spacing:-0.02em;color:{_INK};">{logo}<span style="vertical-align:middle;">CertifyPro</span></td></tr>
+          <tr><td bgcolor="{_CARD}" style="background:{_CARD};border-radius:18px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr><td style="padding:40px 40px 0;font-family:{_MONO};font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:{_FAINT};">{label}</td></tr>
+              <tr><td style="padding:14px 40px 0;font-family:{_SERIF};font-size:36px;line-height:1.12;font-weight:300;letter-spacing:-0.01em;color:{_INK};">{heading}</td></tr>
+              <tr><td style="padding:22px 40px 0;font-family:{_SANS};font-size:16px;line-height:1.5;color:{_INK};">{greeting}</td></tr>
+              <tr><td style="padding:10px 40px 20px;font-family:{_SANS};font-size:15px;line-height:1.7;color:{_MUTED};">{body_html}</td></tr>{holder}{button}{note_rows}
+              <tr><td style="padding:36px 0 0;"></td></tr>
+            </table>
+          </td></tr>
+          <tr><td style="padding:22px 4px 0;font-family:{_MONO};font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:{_FAINT};">Sent with CertifyPro &middot; Certificates anyone can verify</td></tr>
+          <tr><td>{pixel}</td></tr>
+        </table>
+      </td></tr>
+    </table>
+  </body>
+</html>
+"""
+
+
 def _build_html_body(
     display_name: str,
     subject: str,
@@ -302,93 +405,25 @@ def _build_html_body(
     claim_url: str,
     tracking_pixel_url: str,
 ) -> str:
-    """Build HTML email body."""
-    html_message = escape(message_body).replace('\n', '<br/>')
-    safe_subject = escape(subject)
-    safe_display_name = escape(display_name)
-    safe_certificate_name = escape(certificate_name)
-    safe_claim_url = escape(claim_url, quote=True) if claim_url else None
-    safe_tracking_pixel_url = escape(tracking_pixel_url, quote=True) if tracking_pixel_url else None
-
-    # Claim button HTML — only shown if claim_url is provided
-    claim_button_html = ""
-    if safe_claim_url:
-        claim_button_html = f"""
-          <div style="text-align:center;margin:24px 0;">
-            <a href="{safe_claim_url}"
-               style="display:inline-block;padding:14px 32px;
-                      background:linear-gradient(135deg,#6366f1,#a855f7);
-                      color:white;text-decoration:none;border-radius:12px;
-                      font-weight:700;font-size:15px;
-                      box-shadow:0 4px 20px rgba(99,102,241,0.3);">
-              🎓 View &amp; Share Your Certificate
-            </a>
-          </div>
-          <p style="color:#64748b;font-size:13px;text-align:center;margin-bottom:16px;">
-            Add it to your LinkedIn profile · Copy your verification link · Download PDF
-          </p>"""
-
-    html_body = f"""
-    <html>
-      <body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;
-                   background:#F0F4FF;padding:32px 16px;">
-        <div style="max-width:580px;margin:0 auto;background:#ffffff;border-radius:16px;
-                    border:1px solid #E2E8F0;box-shadow:0 4px 24px rgba(0,0,0,0.08);
-                    overflow:hidden;">
-
-          <!-- Header bar -->
-          <div style="background:linear-gradient(135deg,#6366f1,#a855f7);
-                      padding:24px 32px;text-align:center;">
-            <span style="font-size:20px;font-weight:900;color:white;letter-spacing:-0.02em;">
-              CertifyPro
-            </span>
-          </div>
-
-          <!-- Body -->
-          <div style="padding:32px;">
-            <h2 style="margin:0 0 8px;color:#1A1A2E;font-size:20px;font-weight:700;">
-              {safe_subject}
-            </h2>
-            <p style="color:#475569;font-size:15px;margin-bottom:16px;">
-              Dear <strong>{safe_display_name}</strong>,
-            </p>
-            <p style="color:#475569;font-size:15px;line-height:1.7;margin-bottom:16px;">
-              {html_message}
-            </p>
-
-            <!-- Certificate name card -->
-            <div style="margin:20px 0;padding:16px 20px;border-radius:10px;
-                        background:#F8F9FF;border:1px solid #E2E8F0;">
-              <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.1em;
-                           color:#94a3b8;margin-bottom:4px;font-weight:700;">
-                Certificate Holder
-              </div>
-              <div style="font-size:20px;font-weight:800;color:#1A1A2E;">
-                {safe_certificate_name}
-              </div>
-            </div>
-
-            {claim_button_html}
-
-            <p style="color:#64748b;font-size:14px;line-height:1.6;">
-              Your PDF certificate is also attached to this email for your records.
-            </p>
-          </div>
-
-          <!-- Footer -->
-          <div style="padding:20px 32px;border-top:1px solid #F1F5F9;
-                      background:#FAFAFA;text-align:center;">
-            <p style="color:#94a3b8;font-size:12px;margin:0;">
-              Sent via <strong style="color:#6366f1;">CertifyPro</strong> ·
-              Tamper-proof certificate verification
-            </p>
-          </div>
-        </div>
-        {f'<img src="{safe_tracking_pixel_url}" width="1" height="1" style="display:none;" alt="" />' if safe_tracking_pixel_url else ''}
-      </body>
-    </html>
-    """
-    return html_body
+    """HTML body of the certificate email."""
+    return build_branded_email(
+        heading=escape(subject),
+        label="Certificate issued",
+        greeting=f"Dear {escape(display_name)},",
+        body_html=escape(message_body).replace("\n", "<br/>"),
+        holder_label="Issued to",
+        holder_value=escape(certificate_name),
+        button_url=escape(claim_url, quote=True) if claim_url else None,
+        button_text="View and share your certificate",
+        notes=[
+            "From that page you can add it to your LinkedIn profile, copy your verification link or download the PDF again.",
+            "Your PDF is attached to this email for your records. Anyone can confirm it is genuine by scanning the QR code on it.",
+        ] if claim_url else [
+            "Your PDF is attached to this email for your records. Anyone can confirm it is genuine by scanning the QR code on it.",
+        ],
+        preheader=f"Your certificate, {escape(certificate_name)}, is attached.",
+        tracking_pixel_url=escape(tracking_pixel_url, quote=True) if tracking_pixel_url else None,
+    )
 
 
 def send_account_email(to_email: str, to_name: str, subject: str, text_body: str, html_body: str, db: Session) -> str:
