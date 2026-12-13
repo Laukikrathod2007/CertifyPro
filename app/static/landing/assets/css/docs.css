@@ -110,7 +110,7 @@ mark { background: rgba(255, 200, 107, .25); color: inherit; border-radius: 2px;
   .docs { grid-template-columns: 230px minmax(0, 1fr); gap: 44px; }
   .docs-toc { display: none; }
 }
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-device-width: 500px) and (min-width: 900px) {
   .docs-search { display: none; }
   .nav-mono, .docs-body .nav-right .btn-glow { display: none; }
   .menu-btn { display: inline-flex; flex-direction: column; justify-content: center; gap: 5px; width: 40px; height: 40px; margin-left: 4px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 7px; background: none; cursor: pointer; }
@@ -131,7 +131,7 @@ mark { background: rgba(255, 200, 107, .25); color: inherit; border-radius: 2px;
 .log-list p { margin-top: 4px !important; }
 .docs-foot a { color: var(--ink-2); }
 .docs-foot a:hover { color: var(--ink); }
-@media (max-width: 680px) { .log-list > div { grid-template-columns: minmax(0, 1fr); } .log-list .label { grid-row: auto; } }
+@media (max-width: 680px), (max-device-width: 500px) and (min-width: 900px) { .log-list > div { grid-template-columns: minmax(0, 1fr); } .log-list .label { grid-row: auto; } }
 
 .legal { padding-top: 56px; }
 .legal .doc { margin-inline: auto; max-width: 760px; padding-bottom: 96px; }
