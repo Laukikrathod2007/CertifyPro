@@ -1,8 +1,8 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import { AsciiMark } from "../../components/AsciiMark";
 import { BrandMark } from "../../components/Icon";
-import { sendJson } from "../../lib/api";
+import { getJson, sendJson } from "../../lib/api";
 import type { Organization } from "../../lib/types";
 
 function Corners() {
@@ -72,6 +72,7 @@ export function AuthScreen() {
   }
   if (window.location.pathname === "/reset-password") return <Frame><ResetForm /></Frame>;
   if (phase === "needs-org") return <Frame step="Step 2 of 2"><OrgForm onDone={setOrg} onSignOut={signOut} /></Frame>;
+  if (window.location.pathname === "/signup" && !setupRequired) return <Frame step="Step 1 of 2"><InviteSignup onToken={signIn} /></Frame>;
   if (setupRequired) return <Frame step="Step 1 of 2"><RegisterForm onToken={signIn} /></Frame>;
   if (view === "forgot") return <Frame><ForgotForm onBack={() => setView("login")} /></Frame>;
   return <Frame><LoginForm onToken={signIn} onForgot={() => setView("forgot")} /></Frame>;
@@ -318,6 +319,114 @@ function ResetForm() {
         {error ? <div className="auth2-error" role="alert">{error}</div> : null}
         <Submit busy={busy} disabled={password.length < 8 || password !== confirm}>Update password</Submit>
       </form>
+    </>
+  );
+}
+
+interface InviteInfo {
+  email: string;
+  name: string;
+  organization: string;
+}
+
+/** Create the account from the personal link in the approval email. */
+function InviteSignup({ onToken }: { onToken: (t: string) => Promise<void> }) {
+  const invite = new URLSearchParams(window.location.search).get("invite") ?? "";
+  const [info, setInfo] = useState<InviteInfo | null>(null);
+  const [state, setState] = useState<"loading" | "ready" | "invalid">(invite ? "loading" : "invalid");
+  const [fullName, setFullName] = useState("");
+  const [password, setPassword] = useState("");
+  const [show, setShow] = useState(false);
+  const { busy, error, submit } = useSubmit();
+  useEffect(() => {
+    if (!invite) return;
+    let live = true;
+    getJson<InviteInfo>(`/api/invites/${encodeURIComponent(invite)}`, false)
+      .then((i) => {
+        if (!live) return;
+        setInfo(i);
+        setFullName(i.name);
+        setState("ready");
+      })
+      .catch(() => live && setState("invalid"));
+    return () => {
+      live = false;
+    };
+  }, [invite]);
+
+  if (state === "loading") {
+    return (
+      <>
+        <p className="mono-label">Invitation</p>
+        <h1 className="auth2-h">One moment.</h1>
+        <p className="auth2-sub">Checking your invite.</p>
+      </>
+    );
+  }
+  if (state === "invalid" || !info) {
+    return (
+      <>
+        <p className="mono-label">Invitation</p>
+        <h1 className="auth2-h">This link can't be used.</h1>
+        <p className="auth2-sub">
+          It may have expired (links last 7 days), already been used, or be incomplete. Request access again and we'll send a fresh one.
+        </p>
+        <a className="auth2-btn" href="/#access">
+          Request access <span aria-hidden="true">&gt;</span>
+        </a>
+        <p className="auth2-alt">Already have an account? <a href="/login">Sign in</a></p>
+      </>
+    );
+  }
+  const tooShort = password.length > 0 && password.length < 8;
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void submit(async () => {
+      const r = await sendJson<{ access_token: string }>(
+        "/auth/register",
+        "POST",
+        { email: info.email, password, full_name: fullName || null, invite_code: invite },
+        false,
+      );
+      await onToken(r.access_token);
+    });
+  };
+  return (
+    <>
+      <p className="mono-label">You're invited</p>
+      <h1 className="auth2-h">Create your account.</h1>
+      <p className="auth2-sub">
+        For <b>{info.organization}</b>. You'll name your organization on the next step.
+      </p>
+      <form onSubmit={onSubmit} noValidate>
+        <Field id="email" label="Email" hint="This is the address the invite was sent to.">
+          <input id="email" className="auth2-input" type="email" value={info.email} readOnly autoComplete="username" />
+        </Field>
+        <Field id="name" label="Your name">
+          <input id="name" className="auth2-input" autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+        </Field>
+        <Field id="password" label="Password" hint={<span className={tooShort ? "bad" : undefined}>At least 8 characters.</span>}>
+          <div className="auth2-pw">
+            <input
+              id="password"
+              className="auth2-input"
+              type={show ? "text" : "password"}
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              aria-invalid={tooShort}
+              required
+              autoFocus
+            />
+            <button type="button" className="auth2-eye" onClick={() => setShow((s) => !s)} aria-label={show ? "Hide password" : "Show password"}>
+              {show ? "Hide" : "Show"}
+            </button>
+          </div>
+        </Field>
+        {error ? <div className="auth2-error" role="alert">{error}</div> : null}
+        <Submit busy={busy} disabled={password.length < 8}>Create account</Submit>
+      </form>
+      <p className="auth2-alt">Already have an account? <a href="/login">Sign in</a></p>
     </>
   );
 }
