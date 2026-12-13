@@ -357,11 +357,11 @@ def build_branded_email(
     holder = ""
     if holder_value:
         holder = f"""
-              <tr><td style="padding:8px 40px 0;">
+              <tr><td class="px" style="padding:8px 40px 0;">
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
                   <td bgcolor="{well}" style="background:{well};border-radius:12px;padding:18px 22px;">
                     <div style="font-family:{_MONO};font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:{faint};">{holder_label or ""}</div>
-                    <div style="font-family:{head_font};font-size:{holder_size}px;line-height:1.25;color:{t["holder_ink"]};margin-top:6px;">{holder_value}</div>
+                    <div class="hv" style="overflow-wrap:anywhere;font-family:{head_font};font-size:{holder_size}px;line-height:1.25;color:{t["holder_ink"]};margin-top:6px;">{holder_value}</div>
                   </td>
                 </tr></table>
               </td></tr>"""
@@ -377,7 +377,7 @@ def build_branded_email(
                 </tr></table>
               </td></tr>"""
     note_rows = "".join(
-        f'<tr><td style="padding:14px 40px 0;font-family:{_SANS};font-size:13px;line-height:1.65;color:{faint};">{n}</td></tr>'
+        f'<tr><td class="px" style="padding:14px 40px 0;font-family:{_SANS};font-size:13px;line-height:1.65;color:{faint};">{n}</td></tr>'
         for n in (notes or [])
     )
     pixel = (
@@ -393,6 +393,7 @@ def build_branded_email(
     <meta name="color-scheme" content="{scheme}" />
     <meta name="supported-color-schemes" content="{scheme}" />
     <title>{heading}</title>
+    <style>@media only screen and (max-width:480px){{.px{{padding-left:24px !important;padding-right:24px !important}}.hd{{font-size:28px !important}}.hv{{font-size:22px !important}}}}</style>
   </head>
   <body style="margin:0;padding:0;background:{ground};">
     <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:{ground};">{preheader}</div>
@@ -402,10 +403,10 @@ def build_branded_email(
           <tr><td style="padding:0 4px 20px;font-family:{_SANS};font-size:17px;font-weight:600;letter-spacing:-0.02em;color:{ink};">{logo}<span style="vertical-align:middle;">CertifyPro</span></td></tr>
           <tr><td bgcolor="{card}" style="background:{card};border-radius:{radius}px;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">{accent_bar}
-              <tr><td style="padding:40px 40px 0;font-family:{_MONO};font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:{faint};">{label}</td></tr>
-              <tr><td style="padding:14px 40px 0;font-family:{head_font};font-size:{head_size}px;line-height:1.14;font-weight:{t["heading_weight"]};letter-spacing:-0.01em;color:{ink};">{heading}</td></tr>
-              <tr><td style="padding:22px 40px 0;font-family:{_SANS};font-size:16px;line-height:1.5;color:{ink};">{greeting}</td></tr>
-              <tr><td style="padding:10px 40px 20px;font-family:{_SANS};font-size:15px;line-height:1.7;color:{muted};">{body_html}</td></tr>{holder}{button}{note_rows}
+              <tr><td class="px" style="padding:40px 40px 0;font-family:{_MONO};font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:{faint};">{label}</td></tr>
+              <tr><td class="px hd" style="overflow-wrap:anywhere;padding:14px 40px 0;font-family:{head_font};font-size:{head_size}px;line-height:1.14;font-weight:{t["heading_weight"]};letter-spacing:-0.01em;color:{ink};">{heading}</td></tr>
+              <tr><td class="px" style="padding:22px 40px 0;font-family:{_SANS};font-size:16px;line-height:1.5;color:{ink};">{greeting}</td></tr>
+              <tr><td class="px" style="padding:10px 40px 20px;font-family:{_SANS};font-size:15px;line-height:1.7;color:{muted};">{body_html}</td></tr>{holder}{button}{note_rows}
               <tr><td style="padding:36px 0 0;"></td></tr>
             </table>
           </td></tr>
