@@ -38,7 +38,7 @@ from PIL import Image, UnidentifiedImageError
 # Load project configuration before importing modules that read environment settings.
 load_dotenv(dotenv_path=Path(__file__).resolve().parent.parent / ".env")
 
-from . import accounts, models, org_templates, ratelimit
+from . import accounts, email_templates, models, org_templates, ratelimit
 from .auth import (
     hash_password,
     verify_password,
@@ -1971,6 +1971,76 @@ def api_readiness() -> Dict[str, Any]:
     return {"status": "ready", "checks": checks}
 
 
+def _org_email_template(db: Session, org_id: Optional[int]) -> str:
+    """The email design an organization chose (the default when unset or unknown)."""
+    if org_id is None:
+        return email_templates.DEFAULT_TEMPLATE
+    chosen = db.query(models.Organization.email_template).filter(models.Organization.id == org_id).scalar()
+    return email_templates.normalize(chosen)
+
+
+class EmailTemplateChoice(BaseModel):
+    template: str
+
+
+class EmailPreviewRequest(BaseModel):
+    template: Optional[str] = None
+    subject: Optional[str] = Field(default=None, max_length=200)
+    message_body: Optional[str] = Field(default=None, max_length=10000)
+    name: Optional[str] = Field(default=None, max_length=200)
+
+
+@app.get("/email-templates")
+def list_email_templates(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(require_organization),
+) -> Dict[str, Any]:
+    """The available certificate email designs and the one this organization uses."""
+    return {
+        "templates": email_templates.public_list(),
+        "selected": _org_email_template(db, current_user.organization.id),
+    }
+
+
+@app.put("/email-template")
+def choose_email_template(
+    payload: EmailTemplateChoice,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(require_organization),
+) -> Dict[str, Any]:
+    """Choose the design used for every certificate email this organization sends."""
+    if not email_templates.is_valid(payload.template):
+        raise HTTPException(status_code=400, detail="Unknown email template.")
+    org = current_user.organization
+    org.email_template = email_templates.normalize(payload.template)
+    db.commit()
+    return {"selected": org.email_template}
+
+
+@app.post("/email-preview")
+def preview_email(
+    payload: EmailPreviewRequest,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(require_organization),
+) -> Dict[str, Any]:
+    """The real certificate email as HTML, for the dashboard preview. Nothing is sent."""
+    from .email_service import _build_html_body
+
+    template = payload.template if email_templates.is_valid(payload.template) else _org_email_template(db, current_user.organization.id)
+    name = (payload.name or "").strip() or "Laukik Rathod"
+    base = os.getenv("VERIFY_BASE_URL", "http://localhost:8000").rstrip("/")
+    html = _build_html_body(
+        display_name=name,
+        subject=(payload.subject or "").strip() or "Your certificate is here",
+        message_body=payload.message_body or "Thank you for being part of the event. Your certificate is attached.",
+        certificate_name=name,
+        claim_url=f"{base}/claim/preview",
+        tracking_pixel_url=None,
+        email_template=template,
+    )
+    return {"html": html, "template": email_templates.normalize(template)}
+
+
 @app.get("/email-quota")
 def get_email_quota_status(
     db: Session = Depends(get_db),
@@ -2508,6 +2578,7 @@ def retry_failed(payload: SendEmailsRequest = None, db: Session = Depends(get_db
             participant.certificate_file = os.path.basename(legacy_path) if legacy_path else None
 
             provider_used = send_certificate_email(
+                email_template=_org_email_template(db, participant.org_id),
                 display_name=display_name,
                 recipient_email=email,
                 **_email_pdf_args(storage_key, legacy_path),
@@ -2744,6 +2815,7 @@ def _run_email_job(job_id: str, subject: Optional[str], message_body: Optional[s
                 provider_used = None
                 try:
                     provider_used = send_certificate_email(
+                        email_template=_org_email_template(db, participant.org_id),
                         display_name=display_name,
                         recipient_email=email,
                         **_email_pdf_args(storage_key, legacy_path),
@@ -2765,6 +2837,7 @@ def _run_email_job(job_id: str, subject: Optional[str], message_body: Optional[s
                             backup_sub = f"[Backup Delivery: {name}] {subject}" if subject else f"Certificate for {name} (Backup Delivery)"
                             backup_body = f"Primary delivery to {email} failed ({primary_msg}). Routing credential to designated backup contact.\n\n" + (message_body or "")
                             provider_used = send_certificate_email(
+                                email_template=_org_email_template(db, participant.org_id),
                                 display_name=f"{display_name} (Backup Delivery)",
                                 recipient_email=backup,
                                 **_email_pdf_args(storage_key, legacy_path),
