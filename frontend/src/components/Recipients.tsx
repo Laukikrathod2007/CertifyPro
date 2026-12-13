@@ -313,6 +313,37 @@ export function RecipientDrawer({
           </div>
         )}
       </div>
+      <div className="between" style={{ marginTop: 20, paddingTop: 20, borderTop: "1px solid var(--rule)" }}>
+        <p className="muted" style={{ fontSize: 13 }}>
+          Erase this person's record, send history and PDF. Their QR code will stop working. This can't be undone.
+        </p>
+        <button
+          className="btn btn-danger"
+          disabled={busy}
+          onClick={async () => {
+            const ok = await confirm({
+              title: `Erase ${name}'s data?`,
+              body: "Their record, send history and certificate PDF are deleted for good. Anyone scanning their QR code will see “not found”.",
+              confirm: "Erase data",
+              danger: true,
+            });
+            if (!ok) return;
+            setBusy(true);
+            try {
+              await sendJson(`/participants/${person.id}`, "DELETE");
+              toast.ok(`${name}'s data was erased`);
+              await onChanged();
+              onClose();
+            } catch (e) {
+              toast.err(e instanceof Error ? e.message : String(e));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Erase data
+        </button>
+      </div>
     </Drawer>
   );
 }
