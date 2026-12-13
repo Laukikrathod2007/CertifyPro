@@ -182,3 +182,24 @@ class IntegrationEvent(Base):
     participant_id = Column(Integer, ForeignKey("participants.id"), nullable=False)
     job_id = Column(String(36), ForeignKey("email_jobs.id"), nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class AccessRequest(Base):
+    """A visitor's request for an account. The owner reviews it, then approves (sends a
+    personal single-use invite) or declines. Only a hash of the invite token is stored."""
+    __tablename__ = "access_requests"
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(200), nullable=False)
+    email = Column(String(320), nullable=False, index=True)
+    organization = Column(String(200), nullable=False)
+    role = Column(String(100), nullable=True)
+    use_case = Column(String(40), nullable=True)      # "events" or "training"
+    volume = Column(String(40), nullable=True)        # rough certificates per year
+    message = Column(Text, nullable=True)
+    status = Column(String(20), nullable=False, default="pending", index=True)  # pending, approved, declined, registered
+    invite_hash = Column(String(64), unique=True, nullable=True)
+    invite_expires_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    decided_at = Column(DateTime, nullable=True)
+    decided_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    registered_at = Column(DateTime, nullable=True)
