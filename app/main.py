@@ -3082,6 +3082,36 @@ def delete_participants(db: Session = Depends(get_db), current_user: models.User
                 logger.exception("Could not delete stored certificate %s", key)
     return {"status": "ok", "message": "All database records and PDF files cleared."}
 
+@app.delete("/participants/{participant_id}")
+def delete_participant(participant_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(require_organization)) -> Dict[str, Any]:
+    """Erase one person: their record, send history and stored certificate PDF.
+
+    Used when someone asks for their data to be removed. Anyone who scans their
+    old QR code afterwards sees "not found". This cannot be undone.
+    """
+    if _owner_has_active_job(db, current_user.id):
+        raise HTTPException(status_code=409, detail="Wait for the email dispatch to finish before deleting a recipient.")
+    p = _owned_participant(db, current_user, participant_id)
+    filename, storage_key, name = p.certificate_file, p.storage_key, p.name
+    db.query(models.SendAttempt).filter(models.SendAttempt.participant_id == p.id).delete(synchronize_session=False)
+    db.query(models.IntegrationEvent).filter(models.IntegrationEvent.participant_id == p.id).delete(synchronize_session=False)
+    db.delete(p)
+    db.commit()
+    if filename and GENERATED_DIR.exists():
+        shared = db.query(models.Participant).filter(models.Participant.certificate_file == filename).first()
+        path = GENERATED_DIR / os.path.basename(filename)
+        if shared is None and path.is_file():
+            path.unlink()
+    if storage_key:
+        try:
+            get_certificate_storage().delete_file(storage_key)
+        except FileNotFoundError:
+            pass
+        except Exception:
+            logger.exception("Could not delete stored certificate %s", storage_key)
+    return {"status": "ok", "message": f"{name}'s data has been erased"}
+
+
 @app.post("/reset-status")
 def reset_status(db: Session = Depends(get_db), current_user: models.User = Depends(require_organization)) -> Dict[str, Any]:
     """Reset all participants to 'pending' to allow re-sending."""
